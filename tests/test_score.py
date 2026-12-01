@@ -199,6 +199,29 @@ def test_agree_when_posting_and_product_share_tech() -> None:
     assert report["verdict"] == "JD and live product roughly agree."
 
 
+def test_alias_spellings_are_not_reported_as_missing_or_extra() -> None:
+    report = build_report(
+        [
+            _page(
+                "https://jobs.example/role",
+                "Role",
+                "We use React, Kubernetes, PostgreSQL, Node, Vue, and Next.js.",
+            ),
+            _page(
+                "https://example.com/product",
+                "Product",
+                "Built with React.js, K8s, Postgres, Node.js, Vue.js, and Nextjs.",
+            ),
+        ]
+    )
+    assert report["listed_in_jd_missing_on_site"] == []
+    assert report["on_site_not_in_jd"] == []
+    assert "react" in report["jd_tech"]
+    assert "react.js" in report["product_tech"]
+    assert "kubernetes" in report["jd_tech"]
+    assert "k8s" in report["product_tech"]
+
+
 def test_buzzwords_ignore_hyphenation_and_embedded_10x() -> None:
     report = build_report(
         [
