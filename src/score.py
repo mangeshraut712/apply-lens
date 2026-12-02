@@ -467,7 +467,9 @@ def _public_url(value: str) -> str:
     if parts.username is None and parts.password is None:
         return cleaned
     if parts.scheme not in {"http", "https"} or parts.hostname is None:
-        return cleaned
+        # Cannot rebuild the host safely, but the credentials must still go.
+        bare = parts.netloc.rpartition("@")[2]
+        return _one_line(urlunsplit((parts.scheme, bare, parts.path, parts.query, "")))
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     try:
         port = parts.port

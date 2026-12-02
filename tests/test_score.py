@@ -598,3 +598,20 @@ def test_unparseable_port_still_drops_credentials() -> None:
     from score import _public_url
 
     assert _public_url("https://user:secret@example.com:abc/x") == "https://example.com:abc/x"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://alice:s3cret@example.com/pub",
+        "https://alice:s3cret@/x",
+        "ssh://alice:s3cret@example.com:22/repo",
+    ],
+)
+def test_public_url_strips_credentials_for_any_scheme(url: str) -> None:
+    from score import _public_url
+
+    cleaned = _public_url(url)
+    assert "s3cret" not in cleaned
+    assert "alice" not in cleaned
+    assert cleaned.startswith(url.split("://")[0] + "://")
