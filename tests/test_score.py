@@ -627,3 +627,20 @@ def test_named_pipe_is_rejected_instead_of_hanging(tmp_path: Path) -> None:
         pytest.fail("reading a named pipe blocked instead of raising ScoreError")
     assert len(outcome) == 1 and isinstance(outcome[0], ScoreError)
     assert "not a regular file" in str(outcome[0])
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://alice:s3cret@example.com/pub",
+        "https://alice:s3cret@/x",
+        "ssh://alice:s3cret@example.com:22/repo",
+    ],
+)
+def test_public_url_strips_credentials_for_any_scheme(url: str) -> None:
+    from score import _public_url
+
+    cleaned = _public_url(url)
+    assert "s3cret" not in cleaned
+    assert "alice" not in cleaned
+    assert cleaned.startswith(url.split("://")[0] + "://")
