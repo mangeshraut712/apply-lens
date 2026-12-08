@@ -145,6 +145,29 @@ TECH = {
     "vue.js",
 }
 
+# Spellings already in TECH (and go in _SHORT_TECH) that name the same tool.
+_TECH_ALIASES = {
+    "reactjs": "react",
+    "react.js": "react",
+    "vuejs": "vue",
+    "vue.js": "vue",
+    "nextjs": "next.js",
+    "nodejs": "node",
+    "node.js": "node",
+    "postgresql": "postgres",
+    "k8s": "kubernetes",
+    "golang": "go",
+}
+
+
+def _canonical_tech(word: str) -> str:
+    return _TECH_ALIASES.get(word, word)
+
+
+def _tech_keys(words: list[str]) -> set[str]:
+    return {_canonical_tech(word) for word in words}
+
+
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9.+#-]{1,}")
 _PAGE_NAME = re.compile(r"page-(\d+)\.json")
@@ -286,8 +309,12 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
 
     jd_tech = _tech_list(jd_tok)
     prod_tech = _tech_list(prod_tok)
-    missing = sorted(set(jd_tech) - set(prod_tech))
-    extra = sorted(set(prod_tech) - set(jd_tech))
+    # Compare alias-normalized keys so "React" vs "React.js" or
+    # "Kubernetes" vs "K8s" is not reported as a miss.
+    prod_keys = _tech_keys(prod_tech)
+    jd_keys = _tech_keys(jd_tech)
+    missing = sorted(word for word in jd_tech if _canonical_tech(word) not in prod_keys)
+    extra = sorted(word for word in prod_tech if _canonical_tech(word) not in jd_keys)
     overlap = jd_tok & prod_tok
     support = round(100 * len(overlap) / max(len(jd_tok), 1), 1)
     verdict = _verdict(len(product), prod_tok, support, missing)
