@@ -494,7 +494,9 @@ def _public_url(value: str) -> str:
     if parts.username is None and parts.password is None:
         return cleaned
     if parts.scheme not in {"http", "https"} or parts.hostname is None:
-        return cleaned
+        # Cannot rebuild the host safely, but the credentials must still go.
+        bare = parts.netloc.rpartition("@")[2]
+        return _one_line(urlunsplit((parts.scheme, bare, parts.path, parts.query, "")))
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     try:
         port = parts.port
@@ -575,9 +577,12 @@ def _load_page_json(path: Path) -> object:
 
 
 def _read_regular_file(path: Path) -> bytes:
-    """Read a regular file without following a symlink in the final path component."""
+    """Read a regular file without following a symlink in the final path component.
+
+    O_NONBLOCK keeps a FIFO from blocking open() before the regular-file check runs.
+    """
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError as exc:
         if exc.errno == errno.ELOOP:
             raise ScoreError(f"{path.name}: refusing to follow a symlink") from exc

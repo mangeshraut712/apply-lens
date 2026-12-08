@@ -621,3 +621,49 @@ def test_unparseable_port_still_drops_credentials() -> None:
     from score import _public_url
 
     assert _public_url("https://user:secret@example.com:abc/x") == "https://example.com:abc/x"
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_named_pipe_is_rejected_instead_of_hanging(tmp_path: Path) -> None:
+    import threading
+
+    from score import _read_regular_file
+
+    fifo = tmp_path / "jd.txt"
+    os.mkfifo(fifo)
+    outcome: list[BaseException] = []
+
+    def attempt() -> None:
+        try:
+            _read_regular_file(fifo)
+        except BaseException as exc:
+            outcome.append(exc)
+
+    worker = threading.Thread(target=attempt, daemon=True)
+    worker.start()
+    worker.join(timeout=3)
+    if worker.is_alive():
+        # Unblock the stuck open() so the thread can exit, then fail.
+        fd = os.open(fifo, os.O_WRONLY)
+        os.close(fd)
+        worker.join(timeout=3)
+        pytest.fail("reading a named pipe blocked instead of raising ScoreError")
+    assert len(outcome) == 1 and isinstance(outcome[0], ScoreError)
+    assert "not a regular file" in str(outcome[0])
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://alice:s3cret@example.com/pub",
+        "https://alice:s3cret@/x",
+        "ssh://alice:s3cret@example.com:22/repo",
+    ],
+)
+def test_public_url_strips_credentials_for_any_scheme(url: str) -> None:
+    from score import _public_url
+
+    cleaned = _public_url(url)
+    assert "s3cret" not in cleaned
+    assert "alice" not in cleaned
+    assert cleaned.startswith(url.split("://")[0] + "://")
