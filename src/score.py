@@ -11,7 +11,7 @@ import os
 import re
 import stat
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
@@ -164,7 +164,7 @@ def _canonical_tech(word: str) -> str:
     return _TECH_ALIASES.get(word, word)
 
 
-def _tech_keys(words: list[str]) -> set[str]:
+def _normalized_tokens(words: Iterable[str]) -> set[str]:
     return {_canonical_tech(word) for word in words}
 
 
@@ -309,14 +309,14 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
 
     jd_tech = _tech_list(jd_tok)
     prod_tech = _tech_list(prod_tok)
-    # Compare alias-normalized keys so "React" vs "React.js" or
-    # "Kubernetes" vs "K8s" is not reported as a miss.
-    prod_keys = _tech_keys(prod_tech)
-    jd_keys = _tech_keys(jd_tech)
+    # Use the same alias-normalized keys for the technology lists and score.
+    # Ordinary words are unchanged, and source spellings remain in the report.
+    prod_keys = _normalized_tokens(prod_tok)
+    jd_keys = _normalized_tokens(jd_tok)
     missing = sorted(word for word in jd_tech if _canonical_tech(word) not in prod_keys)
     extra = sorted(word for word in prod_tech if _canonical_tech(word) not in jd_keys)
-    overlap = jd_tok & prod_tok
-    support = round(100 * len(overlap) / max(len(jd_tok), 1), 1)
+    overlap = jd_keys & prod_keys
+    support = round(100 * len(overlap) / max(len(jd_keys), 1), 1)
     verdict = _verdict(len(product), prod_tok, support, missing)
 
     questions = _questions(prod_tech, missing)

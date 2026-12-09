@@ -220,6 +220,18 @@ def test_alias_spellings_are_not_reported_as_missing_or_extra() -> None:
     assert "react.js" in report["product_tech"]
     assert "kubernetes" in report["jd_tech"]
     assert "k8s" in report["product_tech"]
+    assert report["support_score"] == 100.0
+    assert report["verdict"] == "JD and live product roughly agree."
+
+
+def test_support_score_counts_aliases_once_and_keeps_ordinary_tokens() -> None:
+    report = build_report(
+        [
+            _page("https://jobs.example/role", "Role", "React React.js Docker testing"),
+            _page("https://example.com/product", "Product", "Reactjs Docker monitoring"),
+        ]
+    )
+    assert report["support_score"] == 66.7
 
 
 def test_buzzwords_ignore_hyphenation_and_embedded_10x() -> None:
