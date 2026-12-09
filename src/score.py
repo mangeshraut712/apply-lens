@@ -388,7 +388,9 @@ def parse_args(argv: list[str] | None = None) -> CliConfig:
     )
     namespace = parser.parse_args(argv)
     chosen = namespace.root
-    if not isinstance(chosen, str) or not chosen.strip():
+    if chosen is not None and not chosen.strip():
+        parser.error("--root requires a non-blank directory")
+    if chosen is None:
         chosen = os.environ.get("APPLY_LENS_ROOT", "").strip() or _DEFAULT_ROOT
     return CliConfig(root=Path(chosen))
 

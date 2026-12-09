@@ -483,6 +483,18 @@ def test_parse_args_uses_flag_then_environment_then_sandbox_default(
     assert parse_args(["--root", "captures"]).root == Path("captures")
 
 
+@pytest.mark.parametrize("blank", ["", " \t "])
+def test_blank_root_does_not_fall_back(blank, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("APPLY_LENS_ROOT", str(tmp_path))
+
+    with pytest.raises(SystemExit) as error:
+        parse_args(["--root", blank])
+
+    assert error.value.code == 2
+    assert "--root requires a non-blank directory" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+
+
 def test_cli_subprocess_scores_a_directory(tmp_path: Path) -> None:
     for path in sorted(FIXTURES.glob("page-*.json")):
         (tmp_path / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
