@@ -667,3 +667,29 @@ def test_public_url_strips_credentials_for_any_scheme(url: str) -> None:
     assert "s3cret" not in cleaned
     assert "alice" not in cleaned
     assert cleaned.startswith(url.split("://")[0] + "://")
+
+
+def test_cli_does_not_score_an_unusable_posting(tmp_path: Path) -> None:
+    _write_page(
+        tmp_path,
+        "page-00.json",
+        _page("https://jobs.example/role", "Role", " \n\t"),
+    )
+    _write_page(
+        tmp_path,
+        "page-01.json",
+        _page("https://example.com/docs", "Docs", "python kubernetes"),
+    )
+    completed = subprocess.run(  # noqa: S603
+        [sys.executable, str(ROOT / "src" / "score.py"), "--root", str(tmp_path)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert "**Support score:** _(not scored)_" in completed.stdout
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert "posting had no usable text" in report["verdict"]
+    assert report["product_tech"] == ["kubernetes", "python"]
+    assert report["on_site_not_in_jd"] == []
