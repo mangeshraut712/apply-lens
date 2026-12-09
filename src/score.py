@@ -207,6 +207,7 @@ _BUZZ_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 
 _AGREE = "JD and live product roughly agree."
 _DIVERGE = "JD and live product diverge — read the site before you apply."
+_NO_POSTING_TEXT = "The posting had no usable text — recapture it before comparing it to the site."
 _NO_PRODUCT = "No live product pages were captured — capture the company site before you apply."
 _NO_PRODUCT_TEXT = "Live product pages had no usable text — the site may have blocked capture."
 
@@ -331,21 +332,22 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
         "jd_tech": jd_tech[:_TECH_LIST_LIMIT],
         "product_tech": prod_tech[:_TECH_LIST_LIMIT],
         "listed_in_jd_missing_on_site": missing,
-        "on_site_not_in_jd": extra,
+        "on_site_not_in_jd": extra if jd_tok else [],
         "buzzwords": _buzzwords(job["text"]),
         "interview_questions": questions,
-        "verdict": verdict,
+        "verdict": verdict if jd_tok else _NO_POSTING_TEXT,
     }
 
 
 def render_markdown(report: Report) -> str:
     """Render ``report`` as the markdown file the CLI prints."""
+    score = "_(not scored)_" if report["verdict"] == _NO_POSTING_TEXT else report["support_score"]
     lines = [
         "# Apply Lens report",
         "",
         f"**Posting:** {report['job_title']}  ",
         f"**URL:** {report['job_url']}  ",
-        f"**Support score:** {report['support_score']}  ",
+        f"**Support score:** {score}  ",
         f"**Verdict:** {report['verdict']}",
         "",
         "## Tech listed in the posting",
