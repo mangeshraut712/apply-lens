@@ -548,6 +548,23 @@ def test_bidi_controls_cannot_spoof_the_title() -> None:
     assert "\u202e" not in render_markdown(report)
 
 
+def test_lone_surrogate_in_title_does_not_crash_report_writing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write_page(
+        tmp_path,
+        "page-00.json",
+        _page("https://jobs.example/role", "Role \ud800", "python kubernetes"),
+    )
+    _write_page(tmp_path, "page-01.json", _page("https://example.com/docs", "Docs", "python"))
+    main(["--root", str(tmp_path)])
+    written = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert "\ud800" not in written["job_title"]
+    markdown = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "\ud800" not in markdown
+    assert "\ud800" not in capsys.readouterr().out
+
+
 def test_duplicate_page_index_is_rejected(tmp_path: Path) -> None:
     _write_page(tmp_path, "page-0.json", _page("https://jobs.example/role", "Role", "python"))
     _write_page(tmp_path, "page-00.json", _page("https://example.com/docs", "Docs", "python"))
