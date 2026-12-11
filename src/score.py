@@ -171,6 +171,7 @@ def _tech_keys(words: list[str]) -> set[str]:
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9.+#-]{1,}")
 _PAGE_NAME = re.compile(r"page-(\d+)\.json")
+# JSON escapes can decode to lone surrogates, which UTF-8 reports cannot encode.
 _CONTROL_RE = re.compile(
     r"[\x00-\x1f\x7f\u0080-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]+"
 )

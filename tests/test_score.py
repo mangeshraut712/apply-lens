@@ -548,18 +548,22 @@ def test_bidi_controls_cannot_spoof_the_title() -> None:
     assert "\u202e" not in render_markdown(report)
 
 
-def test_lone_surrogate_in_title_does_not_crash_report_writing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("url", "title"),
+    [
+        pytest.param("https://jobs.example/role", "Role \ud800", id="title"),
+        pytest.param("https://jobs.example/role\ud800", "Role", id="url"),
+    ],
+)
+def test_lone_surrogate_does_not_crash_report_writing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], url: str, title: str
 ) -> None:
-    _write_page(
-        tmp_path,
-        "page-00.json",
-        _page("https://jobs.example/role", "Role \ud800", "python kubernetes"),
-    )
+    _write_page(tmp_path, "page-00.json", _page(url, title, "python kubernetes"))
     _write_page(tmp_path, "page-01.json", _page("https://example.com/docs", "Docs", "python"))
     main(["--root", str(tmp_path)])
     written = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
-    assert "\ud800" not in written["job_title"]
+    assert written["job_title"] == "Role"
+    assert written["job_url"] == "https://jobs.example/role"
     markdown = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert "\ud800" not in markdown
     assert "\ud800" not in capsys.readouterr().out
