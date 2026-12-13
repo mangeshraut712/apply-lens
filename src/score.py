@@ -341,7 +341,9 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
 
 def render_markdown(report: Report) -> str:
     """Render ``report`` as the markdown file the CLI prints."""
-    score = "_(not scored)_" if report["verdict"] == _NO_POSTING_TEXT else report["support_score"]
+    unscored = report["verdict"] == _NO_POSTING_TEXT
+    score = "_(not scored)_" if unscored else report["support_score"]
+    empty_comparison = "_(not compared)_" if unscored else "_(none)_"
     lines = [
         "# Apply Lens report",
         "",
@@ -357,10 +359,10 @@ def render_markdown(report: Report) -> str:
         ", ".join(report["product_tech"]) or "_(none detected)_",
         "",
         "## In the JD, missing from the site",
-        ", ".join(report["listed_in_jd_missing_on_site"]) or "_(none)_",
+        ", ".join(report["listed_in_jd_missing_on_site"]) or empty_comparison,
         "",
         "## On the site, missing from the JD",
-        ", ".join(report["on_site_not_in_jd"]) or "_(none)_",
+        ", ".join(report["on_site_not_in_jd"]) or empty_comparison,
         "",
         "## Buzzwords in the posting",
         ", ".join(report["buzzwords"]) or "_(none)_",

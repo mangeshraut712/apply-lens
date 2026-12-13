@@ -693,3 +693,4 @@ def test_cli_does_not_score_an_unusable_posting(tmp_path: Path) -> None:
     assert "posting had no usable text" in report["verdict"]
     assert report["product_tech"] == ["kubernetes", "python"]
     assert report["on_site_not_in_jd"] == []
+    assert completed.stdout.count("_(not compared)_") == 2
