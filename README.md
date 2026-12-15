@@ -66,7 +66,7 @@ npm run score:fixtures
 
 ## Output
 
-- Support score: token overlap between the posting and live pages
+- Support score: token overlap between the posting and live pages after normalizing known technology aliases
 - Tech in the JD vs tech on the site
 - Skills listed in the posting that never appear on the product
 - Buzzwords in the posting (included in the markdown report and in `report.json`)
