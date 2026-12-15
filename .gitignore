@@ -13,3 +13,5 @@ __pycache__/
 # Local agent tooling
 .agents/
 skills-lock.json
+
+/src/apply_lens.egg-info/
