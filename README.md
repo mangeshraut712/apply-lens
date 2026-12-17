@@ -8,7 +8,7 @@
 
 Job postings are marketing. The live product is the evidence.
 
-**Demo:** this is a CLI — [run it locally](#run). There is no separate GitHub Pages site; the homepage is this README.
+**Demo:** this is a CLI — [run it locally](#run). [Open Apply Lens](https://mangeshraut712.github.io/apply-lens/) for an interactive sample.
 
 Apply Lens opens a **stealth Solari cloud browser** (residential US egress, session recording), reads a posting the way a candidate would, opens the company site, follows a few product and docs links there, then scores the JD against that capture inside a **Solari sandbox**. The report tells you what the company actually ships, which JD skills never appear on the site, and interview questions grounded in the live pages.
 
