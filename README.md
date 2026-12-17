@@ -6,9 +6,11 @@
 [![Solari](https://img.shields.io/badge/Solari-browser%20%2B%20sandbox-0F172A)](https://docs.getsolari.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+[Compare the sample posting](https://mangeshraut712.github.io/apply-lens/)
+
 Job postings are marketing. The live product is the evidence.
 
-**Demo:** this is a CLI — [run it locally](#run). [Open Apply Lens](https://mangeshraut712.github.io/apply-lens/) for an interactive sample.
+Run the [full CLI locally](#run).
 
 Apply Lens opens a **stealth Solari cloud browser** (residential US egress, session recording), reads a posting the way a candidate would, opens the company site, follows a few product and docs links there, then scores the JD against that capture inside a **Solari sandbox**. The report tells you what the company actually ships, which JD skills never appear on the site, and interview questions grounded in the live pages.
 
@@ -23,6 +25,10 @@ Built for the [Pinetree / Solari SWE intern challenge](https://x.com/harrychow_/
 </p>
 
 <sub>Screenshots from a real <code>src/score.py</code> run against <a href="docs/fixtures/">docs/fixtures</a> (the same scorer the Solari sandbox executes). Replay with <code>npm run score:fixtures</code> — no API key required.</sub>
+
+Select a technology in the sample posting and compare the product excerpt. A missing mention leaves an open question about internal use.
+
+[Captured examples](docs/fixtures) · [CLI entry point](index.ts) · [Scoring tests](tests)
 
 ## Why this, not a resume
 
