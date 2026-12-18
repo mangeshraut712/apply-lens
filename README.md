@@ -81,3 +81,5 @@ npm run score:fixtures
 ## Stack
 
 TypeScript, Playwright-compatible Solari browsers, Python 3 in a Solari microVM.
+
+[Repository guide](REPOSITORY_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md)
