@@ -931,3 +931,24 @@ def test_only_negated_technology_labels_are_excluded_from_overlap() -> None:
     ])
     assert report["support_score"] == 50.0
     assert report["listed_in_jd_missing_on_site"] == ["react.js"]
+
+
+@pytest.mark.parametrize("term", ["no-go", "no\u2011go", "not-found.js", "non-prod.ts", "no-op.js"])
+def test_ordinary_prefixed_terms_still_contribute_to_overlap(term: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", f"{term} React"),
+        _page("https://example.com/docs", "Docs", term),
+    ])
+    assert report["support_score"] == 50.0
+    assert report["product_tech"] == []
+    assert report["listed_in_jd_missing_on_site"] == ["react"]
+
+
+@pytest.mark.parametrize("phrase", ["no Go", "no Go-based", "not package.js", "not Node.js"])
+def test_spaced_negation_remains_distinct_from_identifiers(phrase: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", phrase),
+        _page("https://example.com/docs", "Docs", phrase),
+    ])
+    assert report["support_score"] == 0.0
+    assert report["jd_tech"] == report["product_tech"] == []

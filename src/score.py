@@ -271,16 +271,15 @@ _SPACED_NEGATION = re.compile(r"(?<![a-z0-9.+#-])(non|not|no)\s+([a-z0-9][a-z0-9
 
 
 def _negated_tech(word: str) -> bool:
+    # Spaced phrases were validated before tokenization. For hyphenated
+    # identifiers require known labels: a suffix alone also matches not-found.js.
+    if word.startswith(("no ", "not ", "non ")):
+        return True
     prefix, dash, label = word.partition("-")
-    if not dash or prefix not in {"non", "not", "no"}:
+    if not dash or prefix not in {"non", "not", "no"} or word == "no-go":
         return False
     label = re.sub(r"-(?:based|powered|backed)$", "", label)
-    return _is_tech(label) or bool(_technology_parts(label))
-
-
-def _join_negation(match: re.Match[str]) -> str:
-    compound = f"{match[1]}-{match[2]}"
-    return compound if _negated_tech(compound.rstrip(".")) else match[0]
+    return bool(_technology_parts(label))
 
 
 def tokens(text: str) -> set[str]:
@@ -292,9 +291,17 @@ def tokens(text: str) -> set[str]:
     # package names and negations such as "Python-free" stay intact.
     # Both passes must agree on compound boundaries, including mixed hyphens.
     lowered = text.lower().translate(_COMPOUND_DASHES)
-    # Preserve negated labels as compound tokens for callers, but exclude
-    # them from both sides of the overlap calculation.
-    lowered = _SPACED_NEGATION.sub(_join_negation, lowered)
+
+    def keep_negation(match: re.Match[str]) -> str:
+        # Retain the space to distinguish "no Go" from the idiom "no-go".
+        word = match[2].rstrip(".")
+        label = re.sub(r"-(?:based|powered|backed)$", "", word)
+        if not (_is_tech(label) or _technology_parts(label)):
+            return match[0]
+        found.add(f"{match[1]} {word}")
+        return " "
+
+    lowered = _SPACED_NEGATION.sub(keep_negation, lowered)
     lowered = _TECH_MODIFIER_RE.sub(
         lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
     )
@@ -468,7 +475,7 @@ def _tech_list(words: set[str]) -> list[str]:
 
 
 def _is_tech(word: str) -> bool:
-    if word.startswith(("non-", "not-", "no-")):
+    if " " in word or word.startswith(("non-", "not-", "no-")):
         return False
     return word in TECH or word in _SHORT_TECH or word.endswith((".js", ".ts"))
 
