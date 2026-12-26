@@ -170,7 +170,7 @@ def _canonical_tech(word: str) -> str:
 
 
 def _normalized_tokens(words: Iterable[str]) -> set[str]:
-    return {_canonical_tech(word) for word in words}
+    return {_canonical_tech(word) for word in words if not _negated_tech(word)}
 
 
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
@@ -267,6 +267,22 @@ def _technology_parts(word: str) -> list[str]:
     return []
 
 
+_SPACED_NEGATION = re.compile(r"(?<![a-z0-9.+#-])(non|not|no)\s+([a-z0-9][a-z0-9.+#-]+)")
+
+
+def _negated_tech(word: str) -> bool:
+    prefix, dash, label = word.partition("-")
+    if not dash or prefix not in {"non", "not", "no"}:
+        return False
+    label = re.sub(r"-(?:based|powered|backed)$", "", label)
+    return _is_tech(label) or bool(_technology_parts(label))
+
+
+def _join_negation(match: re.Match[str]) -> str:
+    compound = f"{match[1]}-{match[2]}"
+    return compound if _negated_tech(compound.rstrip(".")) else match[0]
+
+
 def tokens(text: str) -> set[str]:
     """Return significant lowercase tokens from ``text``."""
     if not isinstance(text, str):
@@ -276,6 +292,9 @@ def tokens(text: str) -> set[str]:
     # package names and negations such as "Python-free" stay intact.
     # Both passes must agree on compound boundaries, including mixed hyphens.
     lowered = text.lower().translate(_COMPOUND_DASHES)
+    # Preserve negated labels as compound tokens for callers, but exclude
+    # them from both sides of the overlap calculation.
+    lowered = _SPACED_NEGATION.sub(_join_negation, lowered)
     lowered = _TECH_MODIFIER_RE.sub(
         lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
     )
