@@ -330,7 +330,11 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
     # Ordinary words are unchanged, and source spellings remain in the report.
     prod_keys = _normalized_tokens(prod_tok)
     jd_keys = _normalized_tokens(jd_tok)
-    missing = sorted(word for word in jd_tech if _canonical_tech(word) not in prod_keys)
+    missing = (
+        sorted(word for word in jd_tech if _canonical_tech(word) not in prod_keys)
+        if prod_tok
+        else []
+    )
     extra = sorted(word for word in prod_tech if _canonical_tech(word) not in jd_keys)
     overlap = jd_keys & prod_keys
     support = round(100 * len(overlap) / max(len(jd_keys), 1), 1)
@@ -357,7 +361,7 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
 
 def render_markdown(report: Report) -> str:
     """Render ``report`` as the markdown file the CLI prints."""
-    unscored = report["verdict"] == _NO_POSTING_TEXT
+    unscored = report["verdict"] in {_NO_POSTING_TEXT, _NO_PRODUCT, _NO_PRODUCT_TEXT}
     score = "_(not scored)_" if unscored else report["support_score"]
     empty_comparison = "_(not compared)_" if unscored else "_(none)_"
     lines = [
