@@ -430,7 +430,7 @@ def _verdict(product_pages: int, prod_tok: set[str], support: float, missing: li
         return _NO_PRODUCT
     if not prod_tok:
         return _NO_PRODUCT_TEXT
-    if support >= 18 and len(missing) <= 3:
+    if support >= 18 and len(_normalized_tokens(missing)) <= 3:
         return _AGREE
     return _DIVERGE
 

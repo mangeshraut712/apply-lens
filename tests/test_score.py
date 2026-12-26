@@ -234,6 +234,29 @@ def test_support_score_counts_aliases_once_and_keeps_ordinary_tokens() -> None:
     assert report["support_score"] == 66.7
 
 
+def test_verdict_counts_missing_technologies_once_but_keeps_source_spellings() -> None:
+    report = build_report(
+        [
+            _page("https://jobs.example/role", "Role", "Python React React.js Docker Kafka"),
+            _page("https://example.com/product", "Product", "Python"),
+        ]
+    )
+    assert report["support_score"] == 25.0
+    assert report["listed_in_jd_missing_on_site"] == ["docker", "kafka", "react", "react.js"]
+    assert report["verdict"] == "JD and live product roughly agree."
+
+
+def test_verdict_still_diverges_for_four_distinct_missing_technologies() -> None:
+    report = build_report(
+        [
+            _page("https://jobs.example/role", "Role", "Python React Redis Docker Kafka"),
+            _page("https://example.com/product", "Product", "Python"),
+        ]
+    )
+    assert report["support_score"] == 20.0
+    assert report["verdict"] == "JD and live product diverge — read the site before you apply."
+
+
 def test_buzzwords_ignore_hyphenation_and_embedded_10x() -> None:
     report = build_report(
         [
