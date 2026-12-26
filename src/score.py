@@ -93,6 +93,9 @@ STOP = {
     "both",
 }
 
+_CPP_STANDARDS = {"c++98", "c++03", "c++11", "c++14", "c++17", "c++20", "c++23", "c++26"}
+_CPP_STANDARDS |= {f"{label}+" for label in _CPP_STANDARDS}
+
 TECH = {
     "python",
     "java",
@@ -101,6 +104,7 @@ TECH = {
     "golang",
     "rust",
     "c++",
+    *_CPP_STANDARDS,
     "react",
     "nextjs",
     "next.js",
@@ -147,6 +151,7 @@ TECH = {
 
 # Spellings already in TECH (and go in _SHORT_TECH) that name the same tool.
 _TECH_ALIASES = {
+    **dict.fromkeys(_CPP_STANDARDS, "c++"),
     "reactjs": "react",
     "react.js": "react",
     "vuejs": "vue",

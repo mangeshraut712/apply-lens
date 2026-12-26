@@ -72,7 +72,7 @@ npm run score:fixtures
 
 ## Output
 
-- Support score: token overlap between the posting and live pages after normalizing known technology aliases
+- Support score: token overlap between the posting and live pages after normalizing known technology aliases. C++ standard labels such as C++17 and C++20 count once as C++ for language overlap. The lists retain the original labels so you can check version requirements separately.
 - Tech in the JD vs tech on the site
 - Skills listed in the posting that never appear on the product
 - Buzzwords in the posting (included in the markdown report and in `report.json`)
