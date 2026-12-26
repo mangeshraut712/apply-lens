@@ -94,6 +94,7 @@ STOP = {
 }
 
 _CPP_STANDARDS = {"c++98", "c++03", "c++11", "c++14", "c++17", "c++20", "c++23", "c++26"}
+_CPP_STANDARDS |= {f"{label}+" for label in _CPP_STANDARDS}
 
 TECH = {
     "python",

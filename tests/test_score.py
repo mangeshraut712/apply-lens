@@ -744,11 +744,11 @@ def test_cli_does_not_score_an_unusable_posting(tmp_path: Path) -> None:
 def test_cpp_standards_count_as_one_language_without_matching_unrelated_suffixes() -> None:
     report = build_report(
         [
-            _page("https://jobs.example/role", "Role", "C++17, C++20, C++23"),
+            _page("https://jobs.example/role", "Role", "C++17+, C++20, C++23"),
             _page("https://example.com/docs", "Docs", "C++ and C++Builder"),
         ]
     )
-    assert report["jd_tech"] == ["c++17", "c++20", "c++23"]
+    assert report["jd_tech"] == ["c++17+", "c++20", "c++23"]
     assert report["product_tech"] == ["c++"]
     assert report["support_score"] == 100.0
     assert report["listed_in_jd_missing_on_site"] == []
