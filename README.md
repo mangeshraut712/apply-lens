@@ -73,6 +73,7 @@ npm run score:fixtures
 ## Output
 
 - Support score: token overlap between the posting and live pages after normalizing known technology aliases. C++ standard labels such as C++17 and C++20 count once as C++ for language overlap. The lists retain the original labels so you can check version requirements separately.
+- The verdict counts distinct missing technologies. If the posting mentions both React and React.js and the product mentions neither, the report shows both spellings and counts one gap.
 - Tech in the JD vs tech on the site
 - Skills listed in the posting that never appear on the product
 - Buzzwords in the posting (included in the markdown report and in `report.json`)
