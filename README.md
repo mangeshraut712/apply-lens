@@ -77,6 +77,7 @@ npm run score:fixtures
 - Tech in the JD vs tech on the site
 - Skills listed in the posting that never appear on the product
 - Buzzwords in the posting (included in the markdown report and in `report.json`)
+- A technology followed by `-based`, `-powered` or `-backed` counts as a mention. For example, `React.js-based` matches React. Other hyphenated words such as `go-to` stay intact.
 - Interview questions derived from the live site, not from the JD template
 
 ## Stack
