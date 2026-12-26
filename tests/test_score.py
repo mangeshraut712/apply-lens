@@ -776,3 +776,62 @@ def test_cpp_standards_count_as_one_language_without_matching_unrelated_suffixes
     assert report["support_score"] == 100.0
     assert report["listed_in_jd_missing_on_site"] == []
     assert report["on_site_not_in_jd"] == []
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_technology_modifiers_match_aliases_on_either_side(reverse: bool) -> None:
+    plain = "React Kubernetes PostgreSQL"
+    modified = "React.js-based K8s-powered Postgres-backed"
+    posting, product = (modified, plain) if reverse else (plain, modified)
+    report = build_report(
+        [
+            _page("https://jobs.example/role", "Role", posting),
+            _page("https://example.com/docs", "Docs", product),
+        ]
+    )
+    assert report["support_score"] == 100.0
+    assert report["listed_in_jd_missing_on_site"] == []
+    assert report["on_site_not_in_jd"] == []
+    assert report["verdict"] == "JD and live product roughly agree."
+    assert not any("live site does not" in q for q in report["interview_questions"])
+    assert report["jd_tech" if reverse else "product_tech"] == ["k8s", "postgres", "react.js"]
+
+
+def test_technology_modifiers_keep_versions_and_unrelated_compounds() -> None:
+    assert tokens("C++20-based Go-powered C#-backed React-based React") == {
+        "c++20", "go", "c#", "react"
+    }
+    assert tokens("go-to cloud-based react-native python-free non-react-based") == {
+        "go-to", "cloud-based", "react-native", "python-free", "non-react-based"
+    }
+
+
+@pytest.mark.parametrize("hyphen", ["-", "\u2010", "\u2011", "\u2013"])
+def test_technology_modifier_typography_does_not_change_overlap(hyphen: str) -> None:
+    report = build_report(
+        [
+            _page("https://jobs.example/role", "Role", f"React.js{hyphen}based app."),
+            _page("https://example.com/docs", "Docs", "React app."),
+        ]
+    )
+    assert report["support_score"] == 100.0
+    assert report["jd_tech"] == ["react.js"]
+
+
+@pytest.mark.parametrize("left", ["-", "\u2010", "\u2011", "\u2013"])
+@pytest.mark.parametrize("right", ["-", "\u2010", "\u2011", "\u2013"])
+def test_mixed_hyphens_preserve_compound_boundaries(left: str, right: str) -> None:
+    negative = f"non{left}React{right}based"
+    report = build_report(
+        [
+            _page("https://jobs.example/role", "Role", "React"),
+            _page("https://example.com/docs", "Docs", f"{negative} service"),
+        ]
+    )
+    assert report["support_score"] == 0.0
+    assert report["listed_in_jd_missing_on_site"] == ["react"]
+    assert tokens(negative) == {"non-react-based"}
+    assert tokens(f"React{left}based{right}tools") == {"react-based-tools"}
+    assert tokens(f"React{left}based{right}free") == {"react-based-free"}
+    assert tokens(f"Go{left}powered C++20{right}based") == {"go", "c++20"}
+    assert tokens(f"React{left}Native Python{right}free") == {"react-native", "python-free"}

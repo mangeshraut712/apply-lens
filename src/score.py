@@ -175,6 +175,11 @@ def _normalized_tokens(words: Iterable[str]) -> set[str]:
 
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9.+#-]{1,}")
+_COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---")
+_TECH_MODIFIER_RE = re.compile(
+    r"(?<![a-z0-9.+#-])([a-z0-9][a-z0-9.+#-]+)-"
+    r"(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9])"
+)
 _PAGE_NAME = re.compile(r"page-(\d+)\.json")
 # JSON escapes can decode to lone surrogates, which UTF-8 reports cannot encode.
 _CONTROL_RE = re.compile(
@@ -258,7 +263,12 @@ def tokens(text: str) -> set[str]:
     if not isinstance(text, str):
         raise TypeError("text must be a string")
     found: set[str] = set()
-    for match in _TOKEN_RE.finditer(text.lower()):
+    # Strip modifiers only from recognized labels. Ordinary compounds,
+    # package names and negations such as "Python-free" stay intact.
+    # Both passes must agree on compound boundaries, including mixed hyphens.
+    lowered = text.lower().translate(_COMPOUND_DASHES)
+    lowered = _TECH_MODIFIER_RE.sub(lambda m: m[1] if _is_tech(m[1]) else m[0], lowered)
+    for match in _TOKEN_RE.finditer(lowered):
         word = match.group(0).strip(".")
         if not word or word in STOP:
             continue
