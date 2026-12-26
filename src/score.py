@@ -258,6 +258,15 @@ class CliConfig:
     root: Path
 
 
+def _technology_parts(word: str) -> list[str]:
+    # Only split a stack when every component is a known label. A filename
+    # or an ordinary compound ending in .js is not enough to infer a stack.
+    parts = word.split("-")
+    if all(part in TECH or part in _SHORT_TECH for part in parts):
+        return parts
+    return []
+
+
 def tokens(text: str) -> set[str]:
     """Return significant lowercase tokens from ``text``."""
     if not isinstance(text, str):
@@ -267,12 +276,16 @@ def tokens(text: str) -> set[str]:
     # package names and negations such as "Python-free" stay intact.
     # Both passes must agree on compound boundaries, including mixed hyphens.
     lowered = text.lower().translate(_COMPOUND_DASHES)
-    lowered = _TECH_MODIFIER_RE.sub(lambda m: m[1] if _is_tech(m[1]) else m[0], lowered)
+    lowered = _TECH_MODIFIER_RE.sub(
+        lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
+    )
     for match in _TOKEN_RE.finditer(lowered):
         word = match.group(0).strip(".")
         if not word or word in STOP:
             continue
-        if len(word) > 2 or word in _SHORT_TECH:
+        if "-" in word and (parts := _technology_parts(word)):
+            found.update(parts)
+        elif len(word) > 2 or word in _SHORT_TECH:
             found.add(word)
     return found
 
@@ -436,6 +449,8 @@ def _tech_list(words: set[str]) -> list[str]:
 
 
 def _is_tech(word: str) -> bool:
+    if word.startswith(("non-", "not-", "no-")):
+        return False
     return word in TECH or word in _SHORT_TECH or word.endswith((".js", ".ts"))
 
 

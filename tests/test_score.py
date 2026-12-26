@@ -861,3 +861,42 @@ def test_mixed_hyphens_preserve_compound_boundaries(left: str, right: str) -> No
     assert tokens(f"React{left}based{right}free") == {"react-based-free"}
     assert tokens(f"Go{left}powered C++20{right}based") == {"go", "c++20"}
     assert tokens(f"React{left}Native Python{right}free") == {"react-native", "python-free"}
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2010", "\u2011", "\u2013"])
+def test_paired_technologies_keep_individual_mentions(dash: str) -> None:
+    for plain, pair in [
+        ("Python Django", f"Python{dash}Django"),
+        ("React Node", f"React.js{dash}Node.js"),
+        ("React Vue Node", f"React.js{dash}Vue.js{dash}Node.js"),
+        ("Go Kubernetes", f"Go{dash}K8s-powered"),
+        ("C++ Python", f"C++20{dash}Python"),
+    ]:
+        for job, site in ((plain, pair), (pair, plain)):
+            report = build_report([
+                _page("https://jobs.example/role", "Role", job),
+                _page("https://example.com/docs", "Docs", site),
+            ])
+            assert report["support_score"] == 100.0
+            assert report["listed_in_jd_missing_on_site"] == []
+            assert report["on_site_not_in_jd"] == []
+
+
+def test_negated_dotted_labels_are_not_technology_mentions() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "React Node"),
+        _page("https://example.com/docs", "Docs",
+              "non-React.js-based non\u2011Node.js non-Vue.js\u2013powered non-test.ts "
+              "no-React.js not-Node.js-backed"),
+    ])
+    assert report["support_score"] == 0.0
+    assert report["product_tech"] == []
+    assert report["listed_in_jd_missing_on_site"] == ["node", "react"]
+    assert report["on_site_not_in_jd"] == []
+    assert tokens("non-React.js-based") == {"non-react.js-based"}
+
+
+def test_unknown_parts_keep_compounds_intact() -> None:
+    assert tokens("Python-Django-free non-React-Node.js-based my-lib.js-based") == {
+        "python-django-free", "non-react-node.js-based", "my-lib.js"
+    }
