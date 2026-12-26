@@ -816,3 +816,22 @@ def test_technology_modifier_typography_does_not_change_overlap(hyphen: str) -> 
     )
     assert report["support_score"] == 100.0
     assert report["jd_tech"] == ["react.js"]
+
+
+@pytest.mark.parametrize("left", ["-", "\u2010", "\u2011", "\u2013"])
+@pytest.mark.parametrize("right", ["-", "\u2010", "\u2011", "\u2013"])
+def test_mixed_hyphens_preserve_compound_boundaries(left: str, right: str) -> None:
+    negative = f"non{left}React{right}based"
+    report = build_report(
+        [
+            _page("https://jobs.example/role", "Role", "React"),
+            _page("https://example.com/docs", "Docs", f"{negative} service"),
+        ]
+    )
+    assert report["support_score"] == 0.0
+    assert report["listed_in_jd_missing_on_site"] == ["react"]
+    assert tokens(negative) == {"non-react-based"}
+    assert tokens(f"React{left}based{right}tools") == {"react-based-tools"}
+    assert tokens(f"React{left}based{right}free") == {"react-based-free"}
+    assert tokens(f"Go{left}powered C++20{right}based") == {"go", "c++20"}
+    assert tokens(f"React{left}Native Python{right}free") == {"react-native", "python-free"}
