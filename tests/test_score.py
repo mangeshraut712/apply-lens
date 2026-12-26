@@ -170,6 +170,32 @@ def test_empty_product_text_does_not_fall_back_to_the_posting() -> None:
     )
 
 
+@pytest.mark.parametrize("product_text", [None, "  ", "the and with"])
+def test_unavailable_product_cannot_establish_missing_skills(product_text: str | None) -> None:
+    pages = [_page("https://jobs.example/role", "Role", "Python and Kubernetes")]
+    if product_text is not None:
+        pages.append(_page("https://example.com/docs", "Docs", product_text))
+    report = build_report(pages)
+
+    assert report["jd_tech"] == ["kubernetes", "python"]
+    assert report["listed_in_jd_missing_on_site"] == []
+    assert not any("live site does not" in q for q in report["interview_questions"])
+    markdown = render_markdown(report)
+    assert "**Support score:** _(not scored)_" in markdown
+    assert markdown.count("_(not compared)_") == 2
+
+
+def test_usable_product_without_shared_skills_still_scores_zero() -> None:
+    report = build_report(
+        [
+            _page("https://jobs.example/role", "Role", "Python"),
+            _page("https://example.com/docs", "Docs", "Analytics dashboard"),
+        ]
+    )
+    assert report["listed_in_jd_missing_on_site"] == ["python"]
+    assert "**Support score:** 0.0" in render_markdown(report)
+
+
 def test_duplicate_product_url_is_not_scored_twice() -> None:
     report = build_report(
         [
