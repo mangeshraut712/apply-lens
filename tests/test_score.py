@@ -932,6 +932,7 @@ def test_negated_tech_is_not_score_evidence(negative: str) -> None:
 @pytest.mark.parametrize("text", [
     "not 'React.js 'til Friday'", "not \u2018React.js\u2019s API\u2019",
     "not 'React.js, 'cause it changed'", "not 'React.js's API'",
+    "not \u201cReact.js\u3002Node.js\u201d", "not \u201cReact.js\uff01 Other tools\u201d",
     'not "React.js, Node.js"', 'not " React.js! Another tool "',
     'not \u201cReact.js developer\u201d', 'not "React.js', "not \u2018React.js\u201d",
 ])
@@ -940,6 +941,9 @@ def test_only_a_complete_quoted_label_is_masked(text: str) -> None:
 
 
 @pytest.mark.parametrize("phrase", [
+    "not \u201cReact.js\uff01\u201d", "not \u201cReact.js\u0964\u201d",
+    "non-\u2018React.js\u3002\u2019-based",
+    "not \u2018React.js\uff1f \u2019", "no-\u2018React.js\u0965\u2019-powered",
     'non-"React.js"-based', "not-'React.js'", "no-\u201cReact.js\u201d",
     "non\u2011\u2018React.js,\u2019\u2013powered", "not `React.js`",
     'not-"React.js . . ."-based', "non-`React.js .`-powered", "no-'React.js! .'-backed",

@@ -269,11 +269,12 @@ def _technology_parts(word: str) -> list[str]:
 
 _CLOSING_QUOTE = {"`": "`", '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
 # An apostrophe before a word can start a contraction or a possessive.
-_QUOTE_END = re.compile(r"""[\s.,;:!?\u2026]*(["`\u201d]|['\u2019](?!\w))""")
+_QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
+_QUOTE_END = re.compile(rf"""[.{_QUOTE_TRAIL}]*(["`\u201d]|['\u2019](?!\w))""")
 _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
     r"""(?:(["'`\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
-    r"""(?:(?:[\s,;:!?\u2026][\s.,;:!?\u2026]*)?(["'`\u201d\u2019])"""
+    rf"""(?:(?:[{_QUOTE_TRAIL}][.{_QUOTE_TRAIL}]*)?(["'`\u201d\u2019])"""
     r"""-(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9]))?"""
 )
 
