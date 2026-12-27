@@ -272,6 +272,7 @@ _CLOSING_QUOTE = {'"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
 _QUOTE_END = re.compile(r"""[\s.,;:!?\u2026]*(["\u201d]|['\u2019](?!\w))""")
 _SPACED_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)\s+(?:(["'\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
+    r"""(?:[\s,;:!?\u2026]*(["'”’])(-(?:based|powered|backed))(?![a-z0-9+#-]|\.[a-z0-9]))?"""
 )
 
 
@@ -300,8 +301,13 @@ def tokens(text: str) -> set[str]:
     def keep_negation(match: re.Match[str]) -> str:
         # Retain the space to distinguish "no Go" from the idiom "no-go".
         # A quote around a longer phrase need not negate its first word.
-        prefix, quote, word = match.groups()
-        if quote:
+        prefix, quote, word, closing, modifier = match.groups()
+        if closing:
+            # A modifier after the closing quote still belongs to the negated label.
+            if not quote or closing != _CLOSING_QUOTE[quote]:
+                return match[0]
+            word += modifier
+        elif quote:
             end = _QUOTE_END.match(match.string, match.end())
             if not end or end[1] != _CLOSING_QUOTE[quote]:
                 return match[0]
