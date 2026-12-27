@@ -267,18 +267,20 @@ def _technology_parts(word: str) -> list[str]:
     return []
 
 
-_CLOSING_QUOTE = {'"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
+_CLOSING_QUOTE = {"`": "`", '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
 # An apostrophe before a word can start a contraction or a possessive.
-_QUOTE_END = re.compile(r"""[\s.,;:!?\u2026]*(["\u201d]|['\u2019](?!\w))""")
-_SPACED_NEGATION = re.compile(
-    r"""(?<![a-z0-9.+#-])(non|not|no)\s+(?:(["'\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
-    r"""(?:[\s,;:!?\u2026]*(["'\u201d\u2019])"""
+_QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
+_QUOTE_END = re.compile(rf"""[.{_QUOTE_TRAIL}]*(["`\u201d]|['\u2019](?!\w))""")
+_LABEL_NEGATION = re.compile(
+    r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
+    r"""(?:(["'`\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
+    rf"""(?:(?:[{_QUOTE_TRAIL}][.{_QUOTE_TRAIL}]*)?(["'`\u201d\u2019])"""
     r"""-(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9]))?"""
 )
 
 
 def _negated_tech(word: str) -> bool:
-    # Spaced phrases were validated before tokenization. For hyphenated
+    # Quoted and spaced phrases were validated before tokenization. For hyphenated
     # identifiers require known labels: a suffix alone also matches not-found.js.
     if word.startswith(("no ", "not ", "non ")):
         return True
@@ -300,7 +302,7 @@ def tokens(text: str) -> set[str]:
     lowered = text.lower().translate(_COMPOUND_DASHES)
 
     def keep_negation(match: re.Match[str]) -> str:
-        # Retain the space to distinguish "no Go" from the idiom "no-go".
+        # Use a space so both no Go and no-"Go" remain distinct from the idiom no-go.
         # A quote around a longer phrase need not negate its first word.
         # Consume an outer modifier without attaching it to the label.
         # In '"not React"-based' the quote encloses the whole negation.
@@ -319,7 +321,7 @@ def tokens(text: str) -> set[str]:
         found.add(f"{prefix} {word}")
         return " "
 
-    lowered = _SPACED_NEGATION.sub(keep_negation, lowered)
+    lowered = _LABEL_NEGATION.sub(keep_negation, lowered)
     lowered = _TECH_MODIFIER_RE.sub(
         lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
     )
