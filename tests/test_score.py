@@ -939,6 +939,34 @@ def test_only_a_complete_quoted_label_is_masked(text: str) -> None:
     assert "react.js" in tokens(text)
 
 
+@pytest.mark.parametrize("phrase", [
+    'non-"React.js"-based', "not-'React.js'", "no-\u201cReact.js\u201d",
+    "non\u2011\u2018React.js,\u2019\u2013powered", "not `React.js`",
+    "no-\u201c React.js-based! \u201d", "non-`React.js`-backed",
+])
+def test_directly_negated_quoted_labels_are_not_evidence(phrase: str) -> None:
+    def compare(job: str, site: str) -> dict:
+        return build_report([
+            _page("https://jobs.example/role", "Role", job),
+            _page("https://example.com/docs", "Docs", site),
+        ])
+
+    result = compare("React Python", f"Python {phrase}")
+    assert result["support_score"] == 50.0
+    assert result["listed_in_jd_missing_on_site"] == ["react"]
+    assert result["product_tech"] == ["python"]
+    assert compare(f"Python {phrase}", "Python")["support_score"] == 100.0
+    assert compare("React", f"{phrase} React")["support_score"] == 100.0
+
+
+@pytest.mark.parametrize("text", [
+    'non-"React.js developer"', "not-`React.js", "not-`React.js, Node.js`",
+    "non-\u2018React.js\u201d", 'custom-not-"React.js"', 'not-found.js "React.js"',
+])
+def test_unrelated_or_incomplete_quotes_do_not_hide_technology(text: str) -> None:
+    assert "react.js" in tokens(text)
+
+
 def test_only_negated_technology_labels_are_excluded_from_overlap() -> None:
     report = build_report([
         _page("https://jobs.example/role", "Role", "non-profit React.js-based"),
