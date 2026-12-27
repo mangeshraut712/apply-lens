@@ -967,3 +967,33 @@ def test_spaced_negation_remains_distinct_from_identifiers(phrase: str) -> None:
     ])
     assert report["support_score"] == 0.0
     assert report["jd_tech"] == report["product_tech"] == []
+
+
+@pytest.mark.parametrize("separator", ["/", "?topic="])
+def test_long_capture_urls_use_full_identity_before_display_clipping(
+    tmp_path: Path, separator: str
+) -> None:
+    prefix = "https://example.com/" + "a" * 310 + separator
+    pages = [
+        _page(prefix + "role", "Job", "React Kafka"),
+        _page(prefix + "sdk", "SDK", "React"),
+        _page(prefix + "events", "Events", "Kafka"),
+    ]
+    for index, page in enumerate(pages):
+        _write_page(tmp_path, f"page-{index}.json", page)
+    for report in (build_report(pages), build_report(load_pages(tmp_path))):
+        assert [p["title"] for p in report["pages_captured"]] == ["Job", "SDK", "Events"]
+        assert report["support_score"] == 100.0
+        assert report["job_url"] == prefix[:297] + "..."
+        assert all(len(p["url"]) == 300 for p in report["pages_captured"])
+
+
+def test_long_posting_url_with_default_port_is_still_a_duplicate() -> None:
+    path = "/" + "docs/" * 70
+    report = build_report([
+        _page("https://example.com" + path, "Job", "React Kafka"),
+        _page("https://EXAMPLE.com:443" + path + "#intro", "Copy", "React Kafka"),
+        _page("https://example.com/sdk", "SDK", "React"),
+    ])
+    assert [p["title"] for p in report["pages_captured"]] == ["Job", "SDK"]
+    assert report["support_score"] == 50.0

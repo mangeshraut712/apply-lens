@@ -399,10 +399,10 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
 
     questions = _questions(prod_tech, missing)
     return {
-        "job_url": job["url"],
+        "job_url": _one_line(job["url"]),
         "job_title": job["title"],
         "pages_captured": [
-            {"url": page["url"], "title": page["title"], "chars": len(page["text"])}
+            {"url": _one_line(page["url"]), "title": page["title"], "chars": len(page["text"])}
             for page in deduped
         ],
         "support_score": support,
@@ -571,7 +571,8 @@ def _dedupe_pages(pages: list[CapturedPage]) -> list[CapturedPage]:
 
 def _public_url(value: str) -> str:
     """Drop credentials so a capture cannot echo a password into the report."""
-    cleaned = _one_line(value)
+    # Keep the full identity through loading and deduplication. Clip only for display.
+    cleaned = _one_line(value, limit=None)
     try:
         parts = urlsplit(cleaned)
     except ValueError:
@@ -581,7 +582,7 @@ def _public_url(value: str) -> str:
     if parts.scheme not in {"http", "https"} or parts.hostname is None:
         # Cannot rebuild the host safely, but the credentials must still go.
         bare = parts.netloc.rpartition("@")[2]
-        return _one_line(urlunsplit((parts.scheme, bare, parts.path, parts.query, "")))
+        return urlunsplit((parts.scheme, bare, parts.path, parts.query, ""))
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     try:
         port = parts.port
@@ -591,7 +592,7 @@ def _public_url(value: str) -> str:
         netloc = parts.netloc.rpartition("@")[2]
     else:
         netloc = host if port is None else f"{host}:{port}"
-    return _one_line(urlunsplit((parts.scheme, netloc, parts.path, parts.query, "")))
+    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, ""))
 
 
 def _canonical_url_key(url: str) -> str:
@@ -622,10 +623,10 @@ def _canonical_url_key(url: str) -> str:
     return key
 
 
-def _one_line(value: str, limit: int = 300) -> str:
+def _one_line(value: str, limit: int | None = 300) -> str:
     cleaned = _CONTROL_RE.sub(" ", value)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    if len(cleaned) <= limit:
+    if limit is None or len(cleaned) <= limit:
         return cleaned
     return cleaned[: limit - 3] + "..."
 
