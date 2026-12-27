@@ -927,6 +927,8 @@ def test_negated_tech_is_not_score_evidence(negative: str) -> None:
 
 
 @pytest.mark.parametrize("text", [
+    "not 'React.js 'til Friday'", "not \u2018React.js\u2019s API\u2019",
+    "not 'React.js, 'cause it changed'", "not 'React.js's API'",
     'not "React.js, Node.js"', 'not " React.js! Another tool "',
     'not \u201cReact.js developer\u201d', 'not "React.js', "not \u2018React.js\u201d",
 ])
