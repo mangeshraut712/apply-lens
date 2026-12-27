@@ -908,6 +908,7 @@ def test_unknown_parts_keep_compounds_intact() -> None:
     'not "React.js,"', 'no " React.js-based! "', "non \u2018React ?\u2019", 'not "React.js "',
     'not \u201cReact.js\u201d-based', "no 'React'\u2011powered", 'non "React.js"\u2013backed.',
     'not \u201cReact.js \u201d-based', 'not "React.js,"-powered',
+    'not "React.js..."-based', '"not React.js"-powered', 'no "React.js-based"-backed',
     "no React.js", "NOT\tReact", "non-React", "no React-Node.js",
 ])
 def test_negated_tech_is_not_score_evidence(negative: str) -> None:
