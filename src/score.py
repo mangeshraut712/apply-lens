@@ -268,8 +268,9 @@ def _technology_parts(word: str) -> list[str]:
 
 
 _CLOSING_QUOTE = {'"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
+_QUOTE_END = re.compile(r"""[\s.,;:!?\u2026]*(["'\u201d\u2019])""")
 _SPACED_NEGATION = re.compile(
-    r"""(?<![a-z0-9.+#-])(non|not|no)\s+(["'\u201c\u2018]?)([a-z0-9][a-z0-9.+#-]+)"""
+    r"""(?<![a-z0-9.+#-])(non|not|no)\s+(?:(["'\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
 )
 
 
@@ -299,8 +300,10 @@ def tokens(text: str) -> set[str]:
         # Retain the space to distinguish "no Go" from the idiom "no-go".
         # A quote around a longer phrase need not negate its first word.
         prefix, quote, word = match.groups()
-        if quote and not match.string.startswith(_CLOSING_QUOTE[quote], match.end()):
-            return match[0]
+        if quote:
+            end = _QUOTE_END.match(match.string, match.end())
+            if not end or end[1] != _CLOSING_QUOTE[quote]:
+                return match[0]
         word = word.rstrip(".")
         label = re.sub(r"-(?:based|powered|backed)$", "", word)
         if not (_is_tech(label) or _technology_parts(label)):
