@@ -170,7 +170,7 @@ def _canonical_tech(word: str) -> str:
 
 
 def _normalized_tokens(words: Iterable[str]) -> set[str]:
-    return {_canonical_tech(word) for word in words}
+    return {_canonical_tech(word) for word in words if not _negated_tech(word)}
 
 
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
@@ -258,6 +258,37 @@ class CliConfig:
     root: Path
 
 
+def _technology_parts(word: str) -> list[str]:
+    # Only split a stack when every component is a known label. A filename
+    # or an ordinary compound ending in .js is not enough to infer a stack.
+    parts = word.split("-")
+    if all(part in TECH or part in _SHORT_TECH for part in parts):
+        return parts
+    return []
+
+
+_CLOSING_QUOTE = {'"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
+# An apostrophe before a word can start a contraction or a possessive.
+_QUOTE_END = re.compile(r"""[\s.,;:!?\u2026]*(["\u201d]|['\u2019](?!\w))""")
+_SPACED_NEGATION = re.compile(
+    r"""(?<![a-z0-9.+#-])(non|not|no)\s+(?:(["'\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
+    r"""(?:[\s,;:!?\u2026]*(["'\u201d\u2019])"""
+    r"""-(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9]))?"""
+)
+
+
+def _negated_tech(word: str) -> bool:
+    # Spaced phrases were validated before tokenization. For hyphenated
+    # identifiers require known labels: a suffix alone also matches not-found.js.
+    if word.startswith(("no ", "not ", "non ")):
+        return True
+    prefix, dash, label = word.partition("-")
+    if not dash or prefix not in {"non", "not", "no"} or word == "no-go":
+        return False
+    label = re.sub(r"-(?:based|powered|backed)$", "", label)
+    return bool(_technology_parts(label))
+
+
 def tokens(text: str) -> set[str]:
     """Return significant lowercase tokens from ``text``."""
     if not isinstance(text, str):
@@ -267,12 +298,38 @@ def tokens(text: str) -> set[str]:
     # package names and negations such as "Python-free" stay intact.
     # Both passes must agree on compound boundaries, including mixed hyphens.
     lowered = text.lower().translate(_COMPOUND_DASHES)
-    lowered = _TECH_MODIFIER_RE.sub(lambda m: m[1] if _is_tech(m[1]) else m[0], lowered)
+
+    def keep_negation(match: re.Match[str]) -> str:
+        # Retain the space to distinguish "no Go" from the idiom "no-go".
+        # A quote around a longer phrase need not negate its first word.
+        # Consume an outer modifier without attaching it to the label.
+        # In '"not React"-based' the quote encloses the whole negation.
+        prefix, quote, word, closing = match.groups()
+        if quote and closing:
+            if closing != _CLOSING_QUOTE[quote]:
+                return match[0]
+        elif quote:
+            end = _QUOTE_END.match(match.string, match.end())
+            if not end or end[1] != _CLOSING_QUOTE[quote]:
+                return match[0]
+        word = word.rstrip(".")
+        label = re.sub(r"-(?:based|powered|backed)$", "", word)
+        if not (_is_tech(label) or _technology_parts(label)):
+            return match[0]
+        found.add(f"{prefix} {word}")
+        return " "
+
+    lowered = _SPACED_NEGATION.sub(keep_negation, lowered)
+    lowered = _TECH_MODIFIER_RE.sub(
+        lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
+    )
     for match in _TOKEN_RE.finditer(lowered):
         word = match.group(0).strip(".")
         if not word or word in STOP:
             continue
-        if len(word) > 2 or word in _SHORT_TECH:
+        if "-" in word and (parts := _technology_parts(word)):
+            found.update(parts)
+        elif len(word) > 2 or word in _SHORT_TECH:
             found.add(word)
     return found
 
@@ -436,6 +493,8 @@ def _tech_list(words: set[str]) -> list[str]:
 
 
 def _is_tech(word: str) -> bool:
+    if " " in word or word.startswith(("non-", "not-", "no-")):
+        return False
     return word in TECH or word in _SHORT_TECH or word.endswith((".js", ".ts"))
 
 

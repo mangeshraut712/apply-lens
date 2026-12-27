@@ -861,3 +861,109 @@ def test_mixed_hyphens_preserve_compound_boundaries(left: str, right: str) -> No
     assert tokens(f"React{left}based{right}free") == {"react-based-free"}
     assert tokens(f"Go{left}powered C++20{right}based") == {"go", "c++20"}
     assert tokens(f"React{left}Native Python{right}free") == {"react-native", "python-free"}
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2010", "\u2011", "\u2013"])
+def test_paired_technologies_keep_individual_mentions(dash: str) -> None:
+    for plain, pair in [
+        ("Python Django", f"Python{dash}Django"),
+        ("React Node", f"React.js{dash}Node.js"),
+        ("React Vue Node", f"React.js{dash}Vue.js{dash}Node.js"),
+        ("Go Kubernetes", f"Go{dash}K8s-powered"),
+        ("C++ Python", f"C++20{dash}Python"),
+    ]:
+        for job, site in ((plain, pair), (pair, plain)):
+            report = build_report([
+                _page("https://jobs.example/role", "Role", job),
+                _page("https://example.com/docs", "Docs", site),
+            ])
+            assert report["support_score"] == 100.0
+            assert report["listed_in_jd_missing_on_site"] == []
+            assert report["on_site_not_in_jd"] == []
+
+
+def test_negated_dotted_labels_are_not_technology_mentions() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "React Node"),
+        _page("https://example.com/docs", "Docs",
+              "non-React.js-based non\u2011Node.js non-Vue.js\u2013powered non-test.ts "
+              "no-React.js not-Node.js-backed"),
+    ])
+    assert report["support_score"] == 0.0
+    assert report["product_tech"] == []
+    assert report["listed_in_jd_missing_on_site"] == ["node", "react"]
+    assert report["on_site_not_in_jd"] == []
+    assert tokens("non-React.js-based") == {"non-react.js-based"}
+
+
+def test_unknown_parts_keep_compounds_intact() -> None:
+    assert tokens("Python-Django-free non-React-Node.js-based my-lib.js-based") == {
+        "python-django-free", "non-react-node.js-based", "my-lib.js"
+    }
+
+
+@pytest.mark.parametrize("negative", [
+    "non-React.js-based", "not React.js-based", "non React.js",
+    'not \u201cReact.js\u201d', 'not "React.js-based"', "no \u2018React\u2019", "non 'React.js'",
+    'not "React.js,"', 'no " React.js-based! "', "non \u2018React ?\u2019", 'not "React.js "',
+    'not \u201cReact.js\u201d-based', "no 'React'\u2011powered", 'non "React.js"\u2013backed.',
+    'not \u201cReact.js \u201d-based', 'not "React.js,"-powered',
+    'not "React.js..."-based', '"not React.js"-powered', 'no "React.js-based"-backed',
+    "no React.js", "NOT\tReact", "non-React", "no React-Node.js",
+])
+def test_negated_tech_is_not_score_evidence(negative: str) -> None:
+    def compare(job: str, site: str):
+        return build_report([
+            _page("https://jobs.example/role", "Role", job),
+            _page("https://example.com/docs", "Docs", site),
+        ])
+
+    both = compare(negative, negative)
+    assert both["support_score"] == 0.0
+    assert both["jd_tech"] == both["product_tech"] == []
+    mixed = compare(f"React {negative}", "React")
+    assert mixed["support_score"] == 100.0
+    assert mixed["jd_tech"] == ["react"]
+    excluded = compare("React", negative)
+    assert excluded["product_tech"] == []
+    assert excluded["listed_in_jd_missing_on_site"] == ["react"]
+
+
+@pytest.mark.parametrize("text", [
+    "not 'React.js 'til Friday'", "not \u2018React.js\u2019s API\u2019",
+    "not 'React.js, 'cause it changed'", "not 'React.js's API'",
+    'not "React.js, Node.js"', 'not " React.js! Another tool "',
+    'not \u201cReact.js developer\u201d', 'not "React.js', "not \u2018React.js\u201d",
+])
+def test_only_a_complete_quoted_label_is_masked(text: str) -> None:
+    assert "react.js" in tokens(text)
+
+
+def test_only_negated_technology_labels_are_excluded_from_overlap() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "non-profit React.js-based"),
+        _page("https://example.com/docs", "Docs", "non-profit"),
+    ])
+    assert report["support_score"] == 50.0
+    assert report["listed_in_jd_missing_on_site"] == ["react.js"]
+
+
+@pytest.mark.parametrize("term", ["no-go", "no\u2011go", "not-found.js", "non-prod.ts", "no-op.js"])
+def test_ordinary_prefixed_terms_still_contribute_to_overlap(term: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", f"{term} React"),
+        _page("https://example.com/docs", "Docs", term),
+    ])
+    assert report["support_score"] == 50.0
+    assert report["product_tech"] == []
+    assert report["listed_in_jd_missing_on_site"] == ["react"]
+
+
+@pytest.mark.parametrize("phrase", ["no Go", "no Go-based", "not package.js", "not Node.js"])
+def test_spaced_negation_remains_distinct_from_identifiers(phrase: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", phrase),
+        _page("https://example.com/docs", "Docs", phrase),
+    ])
+    assert report["support_score"] == 0.0
+    assert report["jd_tech"] == report["product_tech"] == []
