@@ -212,6 +212,31 @@ def test_duplicate_product_url_is_not_scored_twice() -> None:
     assert "kubernetes" in report["listed_in_jd_missing_on_site"]
 
 
+@pytest.mark.parametrize("first_text", ["", "  ", "the and with"])
+def test_first_usable_product_capture_replaces_empty_duplicate(first_text: str) -> None:
+    job = _page("https://jobs.example/role", "Role", "Python Kafka")
+    docs = _page("https://example.com/docs", "Docs", "Python")
+    other = _page("https://example.com/sdk", "SDK", "Kafka")
+    report = build_report([
+        job,
+        _page("https://EXAMPLE.com:443/docs/#top", "Loading", first_text),
+        other,
+        docs,
+        _page("https://example.com/docs/", "Later", "Java"),
+    ])
+
+    assert report == build_report([job, docs, other])
+    assert report["listed_in_jd_missing_on_site"] == []
+
+
+def test_duplicate_of_empty_posting_cannot_supply_job_or_product_evidence() -> None:
+    job = _page("https://jobs.example/role", "Role", "")
+    product = _page("https://example.com/docs", "Docs", "Python")
+    duplicate = _page("https://jobs.example/role/", "Retry", "Kafka")
+
+    assert build_report([job, duplicate, product]) == build_report([job, product])
+
+
 def test_agree_when_posting_and_product_share_tech() -> None:
     text = "python typescript react kubernetes docker"
     report = build_report(
