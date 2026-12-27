@@ -267,7 +267,10 @@ def _technology_parts(word: str) -> list[str]:
     return []
 
 
-_SPACED_NEGATION = re.compile(r"(?<![a-z0-9.+#-])(non|not|no)\s+([a-z0-9][a-z0-9.+#-]+)")
+_CLOSING_QUOTE = {'"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
+_SPACED_NEGATION = re.compile(
+    r"""(?<![a-z0-9.+#-])(non|not|no)\s+(["'\u201c\u2018]?)([a-z0-9][a-z0-9.+#-]+)"""
+)
 
 
 def _negated_tech(word: str) -> bool:
@@ -294,11 +297,15 @@ def tokens(text: str) -> set[str]:
 
     def keep_negation(match: re.Match[str]) -> str:
         # Retain the space to distinguish "no Go" from the idiom "no-go".
-        word = match[2].rstrip(".")
+        # A quote around a longer phrase need not negate its first word.
+        prefix, quote, word = match.groups()
+        if quote and not match.string.startswith(_CLOSING_QUOTE[quote], match.end()):
+            return match[0]
+        word = word.rstrip(".")
         label = re.sub(r"-(?:based|powered|backed)$", "", word)
         if not (_is_tech(label) or _technology_parts(label)):
             return match[0]
-        found.add(f"{match[1]} {word}")
+        found.add(f"{prefix} {word}")
         return " "
 
     lowered = _SPACED_NEGATION.sub(keep_negation, lowered)

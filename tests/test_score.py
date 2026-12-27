@@ -904,6 +904,7 @@ def test_unknown_parts_keep_compounds_intact() -> None:
 
 @pytest.mark.parametrize("negative", [
     "non-React.js-based", "not React.js-based", "non React.js",
+    'not \u201cReact.js\u201d', 'not "React.js-based"', "no \u2018React\u2019", "non 'React.js'",
     "no React.js", "NOT\tReact", "non-React", "no React-Node.js",
 ])
 def test_negated_tech_is_not_score_evidence(negative: str) -> None:
@@ -922,6 +923,13 @@ def test_negated_tech_is_not_score_evidence(negative: str) -> None:
     excluded = compare("React", negative)
     assert excluded["product_tech"] == []
     assert excluded["listed_in_jd_missing_on_site"] == ["react"]
+
+
+@pytest.mark.parametrize("text", [
+    'not \u201cReact.js developer\u201d', 'not "React.js', "not \u2018React.js\u201d",
+])
+def test_only_a_complete_quoted_label_is_masked(text: str) -> None:
+    assert "react.js" in tokens(text)
 
 
 def test_only_negated_technology_labels_are_excluded_from_overlap() -> None:
