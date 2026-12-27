@@ -942,6 +942,7 @@ def test_only_a_complete_quoted_label_is_masked(text: str) -> None:
 @pytest.mark.parametrize("phrase", [
     'non-"React.js"-based', "not-'React.js'", "no-\u201cReact.js\u201d",
     "non\u2011\u2018React.js,\u2019\u2013powered", "not `React.js`",
+    'not-"React.js . . ."-based', "non-`React.js .`-powered", "no-'React.js! .'-backed",
     "no-\u201c React.js-based! \u201d", "non-`React.js`-backed",
 ])
 def test_directly_negated_quoted_labels_are_not_evidence(phrase: str) -> None:
