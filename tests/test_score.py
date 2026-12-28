@@ -1410,3 +1410,44 @@ def test_denied_list_stops_before_positive_evidence() -> None:
     assert "python" not in tokens("Neither Python nor Go nor custom-lib")
     assert "custom-lib" in tokens("Neither Python nor Go nor custom-lib")
     assert "python" not in tokens("Neither Python, nor Go")
+
+
+@pytest.mark.parametrize("phrase", [
+    "We do not use Python.",
+    "We do not use Python. Only Rust is supported.",
+    "It does not use Python or Java.",
+    "We don't use Python, Java, or Go.",
+    "It doesn\u2019t use \u2018Python\u2019 or `Java`.",
+])
+def test_explicit_nonuse_is_not_product_evidence(phrase: str) -> None:
+    job = _page("https://jobs.example/role", "Role", "Python")
+    site = _page("https://example.com/docs", "Docs", phrase + " We use Rust.")
+    report = build_report([job, site])
+    assert report["support_score"] == 0
+    assert report["product_tech"] == ["rust"]
+    assert report["listed_in_jd_missing_on_site"] == ["python"]
+    site["text"] += " Our CLI uses Python."
+    assert build_report([job, site])["support_score"] == 100
+
+
+def test_nonuse_keeps_questions_and_other_positive_mentions() -> None:
+    assert "python" in tokens("Why not use Python?")
+    assert "java" in tokens("We do not use Python. Java is available.")
+    assert "python" in tokens("We do not use only Python.")
+    assert "java" in tokens("We do not use custom tools or Java.")
+
+
+@pytest.mark.parametrize("phrase", [
+    "We do not use Python exclusively; we also use Rust.",
+    "We don't use Python alone.",
+    "We do not use Python or Java exclusively.",
+    "We do not use `Python` by itself.",
+    "We do not use Python only.",
+])
+def test_denial_of_exclusive_use_keeps_product_evidence(phrase: str) -> None:
+    job = _page("https://jobs.example/role", "Role", "Python")
+    site = _page("https://example.com/docs", "Docs", phrase)
+    report = build_report([job, site])
+    assert report["support_score"] == 100
+    assert report["listed_in_jd_missing_on_site"] == []
+    assert "python" in report["product_tech"]

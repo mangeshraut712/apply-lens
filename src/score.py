@@ -366,6 +366,17 @@ _NEITHER_NOR = re.compile(
     rf"(?<![a-z0-9.+#-])neither\s+({_LIST_LABEL}(?:,\s*{_LIST_LABEL})*)"
     rf"((?:{_NOR_ITEM.pattern})+)"
 )
+_OR_ITEM = re.compile(rf",?\s+or\s+({_LIST_LABEL})")
+# Require the auxiliary so "Why not use Python?" stays positive. Only
+# extend across commas when an explicit "or" completes the list.
+_NONUSE = re.compile(
+    rf"(?<![a-z0-9.+#-])do(?:es)?(?:\s+not|n['\u2019]t)\s+use\s+"
+    rf"({_LIST_LABEL}(?:(?:,\s*{_LIST_LABEL})+(?=,?\s+or\s+{_LIST_LABEL}))?)"
+    rf"((?:{_OR_ITEM.pattern})*)"
+)
+_EXCLUSIVE_USE = re.compile(
+    r"\s+(?:exclusively|alone|only|solely|by\s+(?:itself|themselves)|on\s+(?:its|their)\s+own)\b"
+)
 _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
     rf"""(?:(["'`\u201c\u2018])\s*)?({_LABEL_WORD})"""
@@ -435,6 +446,15 @@ def tokens(text: str) -> set[str]:
         return " "
 
     def keep_negated_list(match: re.Match[str]) -> str:
+        # "We don't use Python alone" still describes a Python stack.
+        # Inspect the full match so a list cannot backtrack to a shorter denial.
+        if (
+            match.re is _NONUSE
+            and not match[0].endswith(".")
+            and _EXCLUSIVE_USE.match(match.string, match.end())
+        ):
+            return match[0]
+
         # Read whole labels so punctuation inside quotes never separates items.
         def label(word: str) -> str:
             word = word.rstrip(".")
@@ -446,11 +466,12 @@ def tokens(text: str) -> set[str]:
         if not all(_technology_parts(_strip_tech_modifier(word)) for word in words):
             return match[0]
         end = 0
-        for item in _NOR_ITEM.finditer(match[2]):
+        continuation = _OR_ITEM if match.re is _NONUSE else _NOR_ITEM
+        for item in continuation.finditer(match[2]):
             word = label(item[1])
             if not _technology_parts(_strip_tech_modifier(word)):
                 # Preserve a valid pair before an unrelated continuation.
-                if not end:
+                if not end and match.re is _NEITHER_NOR:
                     return match[0]
                 break
             words.append(word)
@@ -458,6 +479,7 @@ def tokens(text: str) -> set[str]:
         return " ".join(f"not {word}" for word in words) + match[2][end:]
 
     lowered = _NEITHER_NOR.sub(keep_negated_list, lowered)
+    lowered = _NONUSE.sub(keep_negated_list, lowered)
     lowered = _LABEL_NEGATION.sub(keep_negation, lowered)
     lowered = _TECH_MODIFIER_RE.sub(
         lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
