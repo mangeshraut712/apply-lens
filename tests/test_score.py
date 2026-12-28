@@ -1094,6 +1094,9 @@ def test_soft_hyphens_preserve_negations_and_buzzword_matches() -> None:
     ("Python Node.js", "We use neither Python nor Node.js."),
     ("Kubernetes PostgreSQL", "Neither K8s nor Postgres."),
     ("C++ Go", "NEITHER C++20 NOR Go"),
+    ("Python Node.js", "It is neither Python-based nor Node.js."),
+    ("Python Node.js", "Neither Python nor Node.js\u2013powered."),
+    ("C++ Go", "Neither C++20-backed nor Go\u2011based."),
 ])
 def test_neither_nor_does_not_supply_product_evidence(job: str, site: str) -> None:
     report = build_report([
@@ -1114,4 +1117,5 @@ def test_neither_nor_preserves_positive_mentions_and_ordinary_prose() -> None:
     assert report["jd_tech"] == ["python"]
     assert tokens("neither slow nor fast") == {"neither", "slow", "nor", "fast"}
     assert "go" in tokens("neither slow nor Go")
+    assert "go" in tokens("neither custom-based nor Go")
     assert "react" in tokens("neither React nor custom-lib")

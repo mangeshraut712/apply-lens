@@ -285,6 +285,10 @@ _LABEL_NEGATION = re.compile(
 )
 
 
+def _strip_tech_modifier(word: str) -> str:
+    return re.sub(r"-(?:based|powered|backed)$", "", word)
+
+
 def _negated_tech(word: str) -> bool:
     # Quoted and spaced phrases were validated before tokenization. For hyphenated
     # identifiers require known labels: a suffix alone also matches not-found.js.
@@ -293,8 +297,7 @@ def _negated_tech(word: str) -> bool:
     prefix, dash, label = word.partition("-")
     if not dash or prefix not in {"non", "not", "no"} or word == "no-go":
         return False
-    label = re.sub(r"-(?:based|powered|backed)$", "", label)
-    return bool(_technology_parts(label))
+    return bool(_technology_parts(_strip_tech_modifier(label)))
 
 
 def tokens(text: str) -> set[str]:
@@ -321,7 +324,7 @@ def tokens(text: str) -> set[str]:
             if not end or end[1] != _CLOSING_QUOTE[quote]:
                 return match[0]
         word = word.rstrip(".")
-        label = re.sub(r"-(?:based|powered|backed)$", "", word)
+        label = _strip_tech_modifier(word)
         if not (_is_tech(label) or _technology_parts(label)):
             return match[0]
         found.add(f"{prefix} {word}")
@@ -330,7 +333,8 @@ def tokens(text: str) -> set[str]:
     def keep_negated_pair(match: re.Match[str]) -> str:
         # Only expand a pair of recognized labels. Preserve ordinary prose.
         left, right = match.groups()
-        if not (_technology_parts(left) and _technology_parts(right.rstrip("."))):
+        labels = left, right.rstrip(".")
+        if not all(_technology_parts(_strip_tech_modifier(word)) for word in labels):
             return match[0]
         return f"not {left} not {right}"
 
