@@ -174,6 +174,7 @@ _TECH_ALIASES = {
     "postgresql": "postgres",
     "k8s": "kubernetes",
     "golang": "go",
+    "agents": "agent",
 }
 
 
