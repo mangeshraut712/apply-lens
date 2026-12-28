@@ -301,6 +301,9 @@ def _resolve_joiners(text: str) -> str:
     if "\u2060" not in text:
         return text
 
+    # A break within example.net must not turn its suffix into a standalone skill.
+    text = re.sub(r"(?<=[a-z0-9])\u2060*\.\u2060*n\u2060*e\u2060*t(?![a-z0-9])", ".net", text)
+
     def resolve(match: re.Match[str]) -> str:
         run = match[0]
         if "\u2060" not in run:

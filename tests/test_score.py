@@ -1322,3 +1322,18 @@ def test_dotnet_keeps_its_leading_period_and_matches_the_cli_name(label: str) ->
 def test_dotnet_negation_preserves_independent_mentions() -> None:
     assert tokens("neither .NET nor Python") == {"not .net", "not python"}
     assert tokens('not ".NET" and .NET') == {"not .net", ".net"}
+
+
+@pytest.mark.parametrize("domain", [
+    "example\u2060.net", "example.\u2060net", "example\u2060.n\u2060et",
+    "docs.example\u2060\u2060.NET", "my-site\u2060.net",
+])
+def test_word_joiners_do_not_turn_a_domain_suffix_into_dotnet(domain: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "dotnet"),
+        _page("https://example.org/docs", "Docs", domain),
+    ])
+    assert report["support_score"] == 0.0
+    assert report["product_tech"] == []
+    assert tokens(domain) == tokens(domain.replace("\u2060", ""))
+    assert tokens(f"{domain}\u2060React") == tokens(domain) | {"react"}
