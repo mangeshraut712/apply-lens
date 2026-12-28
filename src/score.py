@@ -400,7 +400,7 @@ def tokens(text: str) -> set[str]:
         # Treat a line break after a separator like spaces on both sides.
         # Keep the plus in minimum versions and leave unknown compounds alone.
         left, right = match.groups()
-        if match[0] in _VERSION_LABELS or not _technology_parts(left):
+        if _technology_parts(match[0]) or not _technology_parts(left):
             return match[0]
         right = right.rstrip(".")
         if not _technology_parts(_strip_tech_modifier(right)) and not (

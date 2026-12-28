@@ -1354,3 +1354,11 @@ def test_wrapped_plus_respects_label_boundaries() -> None:
     assert tokens("not React+ Node.js") == tokens("not React + Node.js")
     assert tokens("C++ Python3.12+ C++20+ React") == {"c++", "python3.12+", "c++20+", "react"}
     assert tokens("React+ Native widget+ React") == {"react+", "native", "widget+", "react"}
+
+
+@pytest.mark.parametrize("minimum", ["Python3.12+", "C++20+"])
+def test_wrapped_plus_preserves_minimum_version_in_compound(minimum: str) -> None:
+    for separator in ("+", "-"):
+        assert tokens(f"React{separator}{minimum} Node.js") == {
+            "react", minimum.lower(), "node.js",
+        }
