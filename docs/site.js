@@ -2,6 +2,9 @@ const terms = {
   Kubernetes: "Which workloads run in your clusters today?",
   Kafka: "What events move through Kafka and who owns the pipelines?",
   Terraform: "Which environments does the platform team provision?",
+  AWS: "Which AWS services, if any, would I manage in this role?",
+  GCP: "Does the team run workloads on GCP or plan to migrate there?",
+  Azure: "How much Azure experience do you expect on day one?",
   TypeScript: "Who maintains the SDK and reviews breaking changes?",
   Playwright: "How do you test compatibility with new browser releases?",
 };
@@ -25,15 +28,13 @@ function choose(term) {
 }
 function excerpt(id, text) {
   const box = document.querySelector(id);
-  text
-    .split(/(Kubernetes|Kafka|Terraform|TypeScript|Playwright)/)
-    .forEach((t) => {
-      if (!terms[t]) return box.append(t);
-      const b = document.createElement("button");
-      b.textContent = t;
-      b.onclick = () => choose(t);
-      box.append(b);
-    });
+  text.split(/(\b\w+\b)/).forEach((t) => {
+    if (!Object.hasOwn(terms, t)) return box.append(t);
+    const b = document.createElement("button");
+    b.textContent = t;
+    b.onclick = () => choose(t);
+    box.append(b);
+  });
 }
 excerpt(
   "#posting",
