@@ -1127,6 +1127,10 @@ def test_neither_nor_preserves_positive_mentions_and_ordinary_prose() -> None:
 @pytest.mark.parametrize("phrase", [
     "neither “Python” nor \u2018Node.js\u2019",
     "neither Python nor `Node.js`",
+    "neither “Python” nor “Node.js!”",
+    "neither \u2018 Python \u2019 nor ` Node.js `",
+    'neither "Python," nor “Node.js。”',
+    "neither \u2018Python।\u2019 nor 'Node.js…'",
     "neither “Python.” nor `Node.js`",
     'neither "Python". nor “Node.js”.',
     "neither 'Python' nor Node.js.",
@@ -1145,6 +1149,8 @@ def test_quoted_denied_pair_is_not_product_evidence(phrase: str) -> None:
 
 @pytest.mark.parametrize("phrase", [
     "neither “Python scripts” nor Node.js",
+    "neither “ Python, scripts ” nor Node.js",
+    "neither \u2018Python\u2019 nor “Node.js! extra”",
     "neither “Python\u2019 nor Node.js",
     "neither Python nor \u2018Node.js libraries\u2019",
     "neither Python nor 'Node.js",

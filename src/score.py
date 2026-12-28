@@ -276,7 +276,7 @@ _QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
 _QUOTE_END = re.compile(rf"""[.{_QUOTE_TRAIL}]*(["`\u201d]|['\u2019](?!\w))""")
 _PAIR_WORD = r"[a-z0-9][a-z0-9.+#-]+"
 _QUOTED_PAIR_WORD = "|".join(
-    rf"{opening}{_PAIR_WORD}{closing}(?![\w+#-]|\.[a-z0-9])\.*"
+    rf"{opening}\s*{_PAIR_WORD}[{_QUOTE_TRAIL}]*{closing}(?![\w+#-]|\.[a-z0-9])\.*"
     for opening, closing in _CLOSING_QUOTE.items()
 )
 _PAIR_LABEL = rf"({_PAIR_WORD}|{_QUOTED_PAIR_WORD})"
@@ -339,11 +339,13 @@ def tokens(text: str) -> set[str]:
     def keep_negated_pair(match: re.Match[str]) -> str:
         # Only expand a pair of recognized labels. Preserve ordinary prose.
         # The pattern pairs each opening quote with its own closing mark.
-        # Strip sentence periods inside or outside either label's quotes.
+        # Allow the same punctuation inside quotes as for a single denial.
         # Keep internal dots such as the one in Node.js.
         def label(word: str) -> str:
             word = word.rstrip(".")
-            return word[1:-1].rstrip(".") if word[0] in _CLOSING_QUOTE else word
+            if word[0] not in _CLOSING_QUOTE:
+                return word
+            return re.sub(rf"[.{_QUOTE_TRAIL}]+$", "", word[1:-1].lstrip())
 
         left, right = map(label, match.groups())
         if not all(_technology_parts(_strip_tech_modifier(word)) for word in (left, right)):
