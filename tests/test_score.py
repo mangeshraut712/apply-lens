@@ -1061,3 +1061,30 @@ def test_long_posting_url_with_default_port_is_still_a_duplicate() -> None:
     ])
     assert [p["title"] for p in report["pages_captured"]] == ["Job", "SDK"]
     assert report["support_score"] == 50.0
+
+
+def test_browser_soft_hyphens_do_not_split_words_or_technology_labels() -> None:
+    posting = "Kubernetes TypeScript PostgreSQL"
+    product = "Kuber\u00adnetes Type\u00adScript Postgre\u00adSQL"
+    for job, site in ((posting, product), (product, posting)):
+        report = build_report([
+            _page("https://jobs.example/role", "Role", job),
+            _page("https://example.com/docs", "Docs", site),
+        ])
+        assert report["support_score"] == 100.0
+        assert report["jd_tech"] == report["product_tech"] == [
+            "kubernetes", "postgresql", "typescript"
+        ]
+        assert report["listed_in_jd_missing_on_site"] == []
+        assert report["pages_captured"][1]["chars"] == len(site)
+
+
+def test_soft_hyphens_preserve_negations_and_buzzword_matches() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "not Type\u00adScript, syn\u00adergy"),
+        _page("https://example.com/docs", "Docs", "synergy"),
+    ])
+    assert report["jd_tech"] == []
+    assert report["buzzwords"] == ["synergy"]
+    assert report["support_score"] == 100.0
+    assert tokens("non-profit go-to") == {"non-profit", "go-to"}
