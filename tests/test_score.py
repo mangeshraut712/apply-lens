@@ -1362,3 +1362,25 @@ def test_wrapped_plus_preserves_minimum_version_in_compound(minimum: str) -> Non
         assert tokens(f"React{separator}{minimum} Node.js") == {
             "react", minimum.lower(), "node.js",
         }
+
+
+def test_demo_compatibility_mention_does_not_depend_on_a_second_product_page() -> None:
+    posting, product = load_pages(FIXTURES)[:2]
+    assert "Playwright-compatible APIs" in product["text"]
+    report = build_report([posting, product])
+    assert "playwright" in report["product_tech"]
+    assert "playwright" not in report["listed_in_jd_missing_on_site"]
+
+
+@pytest.mark.parametrize("label", [
+    "Playwright-compatible", "Playwright\u2011compatible", "Playwright\u2010compatible",
+])
+def test_compatibility_mentions_respect_negation(label: str) -> None:
+    assert tokens(label) == {"playwright"}
+    assert tokens(f"not {label}") == {"not playwright-compatible"}
+
+
+def test_compatibility_modifier_boundaries() -> None:
+    assert tokens('not "Playwright"-compatible') == {"not playwright"}
+    assert tokens("Playwright-compatible-tools") == {"playwright-compatible-tools"}
+    assert tokens("backward-compatible") == {"backward-compatible"}

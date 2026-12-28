@@ -192,9 +192,10 @@ _TOKEN_RE = re.compile(_LABEL_WORD)
 _WRAPPED_PLUS = re.compile(rf"(?<![a-z0-9.+#-])({_LABEL_WORD})\+(?=\s+({_LABEL_WORD}))")
 # Browser innerText retains both discretionary breaks and invisible word joiners.
 _COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad")
+_TECH_MODIFIER = r"(?:based|powered|backed|compatible)"
 _TECH_MODIFIER_RE = re.compile(
     rf"(?<![a-z0-9.+#-])({_LABEL_WORD})-"
-    r"(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9])"
+    rf"{_TECH_MODIFIER}(?![a-z0-9+#-]|\.[a-z0-9])"
 )
 _PAGE_NAME = re.compile(r"page-(\d+)\.json")
 # JSON escapes can decode to lone surrogates, which UTF-8 reports cannot encode.
@@ -367,12 +368,12 @@ _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
     rf"""(?:(["'`\u201c\u2018])\s*)?({_LABEL_WORD})"""
     rf"""(?:(?:[{_QUOTE_TRAIL}][.{_QUOTE_TRAIL}]*)?(["'`\u201d\u2019])"""
-    r"""-(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9]))?"""
+    rf"""-{_TECH_MODIFIER}(?![a-z0-9+#-]|\.[a-z0-9]))?"""
 )
 
 
 def _strip_tech_modifier(word: str) -> str:
-    return re.sub(r"-(?:based|powered|backed)$", "", word)
+    return re.sub(rf"-{_TECH_MODIFIER}$", "", word)
 
 
 def _negated_tech(word: str) -> bool:
