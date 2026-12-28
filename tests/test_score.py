@@ -1092,6 +1092,9 @@ def test_soft_hyphens_preserve_negations_and_buzzword_matches() -> None:
 
 @pytest.mark.parametrize("job,site", [
     ("Python Node.js", "We use neither Python nor Node.js."),
+    ("Python Node.js", "Neither Python. nor Node.js"),
+    ("Node.js Go", "Neither Node.js... nor Go."),
+    ("C++ Go", "Neither C++20-backed. nor Go."),
     ("Kubernetes PostgreSQL", "Neither K8s nor Postgres."),
     ("C++ Go", "NEITHER C++20 NOR Go"),
     ("Python Node.js", "It is neither Python-based nor Node.js."),
@@ -1124,6 +1127,8 @@ def test_neither_nor_preserves_positive_mentions_and_ordinary_prose() -> None:
 @pytest.mark.parametrize("phrase", [
     "neither “Python” nor \u2018Node.js\u2019",
     "neither Python nor `Node.js`",
+    "neither “Python.” nor `Node.js`",
+    'neither "Python". nor “Node.js”.',
     "neither 'Python' nor Node.js.",
     'neither "Python-based" nor “Node.js-powered”',
 ])
