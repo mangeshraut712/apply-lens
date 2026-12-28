@@ -298,6 +298,16 @@ describe("shouldFollow", () => {
     assert.equal(shouldFollow("javascript:alert(1)", ORIGIN), false)
   })
 
+  it("reads words in browser-encoded paths without rewriting the links", () => {
+    const company = ORIGIN + "/"
+    const api = new URL("Developer API?version=2", company).href
+    const docs = new URL("Public Docs/Overview", company).href
+    const links = [ORIGIN + "/Open Positions?topic=api", api + "#intro", docs, ORIGIN + "/pricing"]
+    assert.deepEqual(planFollows(ORIGIN + "/job", company, [{ url: company, links }], 2), [api, docs])
+    assert.equal(shouldFollow(ORIGIN + "/c%61pital", ORIGIN), false)
+    assert.equal(shouldFollow(ORIGIN + "/docs/100%done", ORIGIN), true)
+  })
+
   it("matches hints at word starts, not inside unrelated words", () => {
     assert.equal(shouldFollow("https://docs.example.com/api-reference", ORIGIN), true)
     assert.equal(shouldFollow("https://docs.example.com/engineering-blog/post", ORIGIN), true)

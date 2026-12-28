@@ -184,7 +184,15 @@ export function shouldFollow(href: string, origin: string): boolean {
   // Match a hint at the start of a word ("docs", "api-reference",
   // "engineering-blog"), not anywhere inside one: "api" must not pick up
   // "/capital" or "/therapy" and spend the follow budget on them.
-  const words = parsed.pathname
+  // A space in "Developer API" arrives as %20, making the raw word
+  // "20API". Decode only for matching, never for navigation.
+  let path = parsed.pathname
+  try {
+    path = decodeURIComponent(path)
+  } catch {
+    // A literal percent sign can still appear in an otherwise usable path.
+  }
+  const words = path
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((word) => word.length > 0)
