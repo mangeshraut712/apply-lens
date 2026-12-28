@@ -81,6 +81,7 @@ npm run score:fixtures
 
 - The scorer compares full normalized page URLs before shortening them to 300 characters for display. Pages that differ only after that cutoff still count separately.
 - The scorer ignores soft hyphens and rejoins known technology labels and buzzwords split by invisible word joiners. For example, with `|` standing for a joiner, `Python|C|+|+` matches Python and C++, while `machine|learning` keeps two separate words. Captured character counts still reflect the original text.
+- Each technology summary shows up to 24 labels. When more are detected, Markdown shows the count and JSON includes `jd_tech_total` or `product_tech_total` for that summary. The score and both gap lists still use all labels.
 - Support score: token overlap between the posting and live pages after normalizing known technology aliases. C++ standard labels such as C++17 and C++20 count once as C++ for language overlap. The lists retain the original labels so you can check version requirements separately.
 - Repeated product URLs count once. If a first capture has no usable words, the report uses the first retry with usable text and shows that capture’s title and URL. A repeat of the posting never counts as product evidence.
 - If the posting or product capture has no usable text, the Markdown report marks the comparison as unscored. The JSON report keeps a numeric score of zero for compatibility. Check the verdict before interpreting that score. Neither report lists gaps without evidence from both sides.

@@ -348,6 +348,32 @@ def test_tech_detection_skips_accidental_suffixes() -> None:
     assert report["jd_tech"] == ["c#", "go", "node.js", "nosql"]
 
 
+@pytest.mark.parametrize("job_count,site_count", [(24, 24), (25, 23), (20, 28), (29, 31)])
+def test_tech_summaries_disclose_only_actual_omissions(
+    tmp_path: Path, job_count: int, site_count: int
+) -> None:
+    job = [f"job{i}.js" for i in range(job_count)]
+    site = [f"site{i}.ts" for i in range(site_count)]
+    report = build_report([
+        _page("https://jobs.example/role", "Role", " ".join(job + job)),
+        _page("https://example.com/docs", "Docs", " ".join(site)),
+    ])
+    write_reports(tmp_path, report)
+    saved = json.loads((tmp_path / "report.json").read_text())
+    markdown = (tmp_path / "report.md").read_text()
+    for key, labels in [("jd_tech", job), ("product_tech", site)]:
+        shown = ", ".join(sorted(labels)[:24])
+        assert saved[key] == sorted(labels)[:24]
+        if len(labels) > 24:
+            assert saved[key + "_total"] == len(labels)
+            assert f"{shown} _(showing 24 of {len(labels)})_" in markdown
+        else:
+            assert key + "_total" not in saved
+            assert f"{shown}\n" in markdown
+    assert saved["listed_in_jd_missing_on_site"] == sorted(job)
+    assert saved["on_site_not_in_jd"] == sorted(site)
+
+
 def test_published_tech_lists_are_capped_and_missing_list_is_not() -> None:
     names = [
         "python",
