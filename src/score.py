@@ -274,8 +274,14 @@ _CLOSING_QUOTE = {"`": "`", '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\
 # An apostrophe before a word can start a contraction or a possessive.
 _QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
 _QUOTE_END = re.compile(rf"""[.{_QUOTE_TRAIL}]*(["`\u201d]|['\u2019](?!\w))""")
+_PAIR_WORD = r"[a-z0-9][a-z0-9.+#-]+"
+_QUOTED_PAIR_WORD = "|".join(
+    rf"{opening}{_PAIR_WORD}{closing}(?![\w+#-]|\.[a-z0-9])"
+    for opening, closing in _CLOSING_QUOTE.items()
+)
+_PAIR_LABEL = rf"({_PAIR_WORD}|{_QUOTED_PAIR_WORD})"
 _NEITHER_NOR = re.compile(
-    r"(?<![a-z0-9.+#-])neither\s+([a-z0-9][a-z0-9.+#-]+)\s+nor\s+([a-z0-9][a-z0-9.+#-]+)"
+    rf"(?<![a-z0-9.+#-])neither\s+{_PAIR_LABEL}\s+nor\s+{_PAIR_LABEL}"
 )
 _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
@@ -332,7 +338,8 @@ def tokens(text: str) -> set[str]:
 
     def keep_negated_pair(match: re.Match[str]) -> str:
         # Only expand a pair of recognized labels. Preserve ordinary prose.
-        left, right = match.groups()
+        # The pattern pairs each opening quote with its own closing mark.
+        left, right = (w[1:-1] if w[0] in _CLOSING_QUOTE else w for w in match.groups())
         labels = left, right.rstrip(".")
         if not all(_technology_parts(_strip_tech_modifier(word)) for word in labels):
             return match[0]
