@@ -28,6 +28,11 @@ Built for the [Pinetree / Solari SWE intern challenge](https://x.com/harrychow_/
 
 Select a technology in the sample posting and compare the product excerpt. A missing mention leaves an open question about internal use.
 
+To check keyboard navigation, tab to a technology and press Enter or Space.
+The focus outline should remain visible on the selected term. Tab to the next
+term and check that the outline moves while the selection stays in place.
+If Tab skips buttons in Safari on macOS, use Option+Tab.
+
 [Captured examples](docs/fixtures) · [CLI entry point](index.ts) · [Scoring tests](tests)
 
 ## Why this, not a resume
