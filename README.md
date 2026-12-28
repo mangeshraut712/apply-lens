@@ -77,6 +77,8 @@ npm run score:fixtures
 
 ## Output
 
+- Page capture and scoring both keep the first 24,000 Unicode code points. Titles use the same rule with a limit of 300 code points. The character 😀 counts once.
+
 - The scorer compares full normalized page URLs before shortening them to 300 characters for display. Pages that differ only after that cutoff still count separately.
 - The scorer ignores soft hyphens and rejoins known technology labels and buzzwords split by invisible word joiners. For example, with `|` standing for a joiner, `Python|C|+|+` matches Python and C++, while `machine|learning` keeps two separate words. Captured character counts still reflect the original text.
 - Support score: token overlap between the posting and live pages after normalizing known technology aliases. C++ standard labels such as C++17 and C++20 count once as C++ for language overlap. The lists retain the original labels so you can check version requirements separately.

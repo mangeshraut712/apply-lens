@@ -13,6 +13,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Solari } from "@solarisdk/browser"
 import { SolariClient } from "@solarisdk/sdk"
+import { asExtracted, captureTitle, extractPage, MAX_LINKS, MAX_TEXT_CHARS } from "./src/extract.js"
 import { readArgs } from "./src/args.js"
 import {
   assertLandedUrl,
@@ -34,8 +35,6 @@ interface CapturedPage {
 type SolariBrowser = Awaited<ReturnType<Solari["launch"]>>
 type SolariPage = Awaited<ReturnType<SolariBrowser["newPage"]>>
 
-const MAX_TEXT_CHARS = 24_000
-const MAX_LINKS = 100
 const MAX_FOLLOWS = 3
 const NAV_TIMEOUT_MS = 30_000
 const SCORE_TIMEOUT_MS = 60_000
@@ -58,57 +57,19 @@ async function installPublicOnlyGuard(page: SolariPage): Promise<void> {
   })
 }
 
-function asExtracted(value: unknown): { text: string; links: string[] } {
-  if (typeof value !== "object" || value === null) {
-    throw new Error("page extraction returned an unexpected value")
-  }
-  const record = value as { text?: unknown; links?: unknown }
-  if (typeof record.text !== "string" || !Array.isArray(record.links)) {
-    throw new Error("page extraction returned an unexpected value")
-  }
-  const links: string[] = []
-  for (const link of record.links) {
-    if (typeof link !== "string") {
-      continue
-    }
-    links.push(link)
-    if (links.length >= MAX_LINKS) {
-      break
-    }
-  }
-  return { text: record.text.slice(0, MAX_TEXT_CHARS), links }
-}
-
 async function capture(page: SolariPage, url: string): Promise<CapturedPage> {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS })
   const landed = assertLandedUrl(url, page.url())
   const title = await page.title()
   const extracted = asExtracted(
     await page.evaluate(
-      ({ maxText, maxLinks }) => {
-        const text = (document.body?.innerText ?? "").slice(0, maxText)
-        const anchors = document.querySelectorAll("a[href]")
-        const links: string[] = []
-        const seen = new Set<string>()
-        for (const node of anchors) {
-          if (links.length >= maxLinks) {
-            break
-          }
-          const href = (node as HTMLAnchorElement).href
-          if (href.length === 0 || seen.has(href)) {
-            continue
-          }
-          seen.add(href)
-          links.push(href)
-        }
-        return { text, links }
-      },
+      extractPage,
       { maxText: MAX_TEXT_CHARS, maxLinks: MAX_LINKS },
     ),
   )
   return {
     url: oneLine(landed, undefined, 2048),
-    title: oneLine(title, undefined, 300),
+    title: captureTitle(title),
     text: extracted.text,
     links: extracted.links,
   }
