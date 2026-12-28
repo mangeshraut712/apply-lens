@@ -191,6 +191,12 @@ export function shouldFollow(href: string, origin: string): boolean {
   return FOLLOW_HINTS.some((hint) => words.some((word) => word.startsWith(hint)))
 }
 
+// Mirror the scorer's trailing-slash identity without rewriting the URL we visit.
+function scoringPageKey(href: string): string {
+  const url = new URL(href)
+  return url.origin + url.pathname.replace(/\/+$/, "") + url.search
+}
+
 /**
  * Product/docs links to open after the posting and, when it differs, the
  * company URL. The company page is not counted against `maxFollows`.
@@ -211,6 +217,9 @@ export function planFollows(
   for (const page of pages) {
     seen.add(page.url)
   }
+  const posting = scoringPageKey(jobUrl)
+  const scoringPages = new Set(Array.from(seen, scoringPageKey))
+  const retries: string[] = []
   const follows: string[] = []
   for (const page of pages) {
     for (const href of page.links) {
@@ -230,10 +239,18 @@ export function planFollows(
         continue
       }
       seen.add(cleaned)
+      const key = scoringPageKey(cleaned)
+      if (key === posting) continue
+      if (scoringPages.has(key)) {
+        // An alternate path can still rescue an empty product capture.
+        if (retries.length < maxFollows) retries.push(cleaned)
+        continue
+      }
+      scoringPages.add(key)
       follows.push(cleaned)
     }
   }
-  return follows
+  return follows.concat(retries.slice(0, maxFollows - follows.length))
 }
 
 export function stripHash(href: string): string {

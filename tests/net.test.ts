@@ -166,6 +166,31 @@ describe("oneLine", () => {
 })
 
 describe("planFollows", () => {
+  it("spends the budget on distinct scoring pages before trailing slash retries", () => {
+    const company = "https://example.com/"
+    const job = company + "careers/platform"
+    const links = ["careers/platform/", "docs/", "docs#intro", "pricing", "sdk"]
+      .map((path) => company + path)
+    const pages = [{ url: job, links }]
+    assert.deepEqual(planFollows(job, company, pages, 3), [
+      company + "docs/", company + "pricing", company + "sdk",
+    ])
+    assert.deepEqual(planFollows(job, company, pages, 5), [
+      company + "docs/", company + "pricing", company + "sdk", company + "docs",
+    ])
+  })
+
+  it("keeps query and case variants distinct while recognizing a landed company page", () => {
+    const company = "https://example.com/"
+    const job = company + "jobs/1"
+    const links = ["docs/", "docs?lang=en", "docs/?lang=en", "docs?lang=fr", "Docs"]
+      .map((path) => company + path)
+    const pages = [{ url: company + "docs", links }]
+    assert.deepEqual(planFollows(job, company, pages, 3), [
+      company + "docs?lang=en", company + "docs?lang=fr", company + "Docs",
+    ])
+  })
+
   it("follows company-site links from a job board and skips the board", () => {
     const job = "https://jobs.example.com/staff-platform-engineer"
     const company = "https://docs.getsolari.com/"
