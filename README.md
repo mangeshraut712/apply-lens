@@ -81,7 +81,7 @@ npm run score:fixtures
 
 ## Output
 
-HTML and inline SVG links share the page limit of 100 distinct link URLs. Relative SVG links resolve against the document base. Links to sections of one page share a slot, while different query strings keep separate slots.
+HTML anchors, image map areas and inline SVG links share the page limit of 100 distinct link URLs. Relative SVG links resolve against the document base. Links to sections of one page share a slot, while different query strings keep separate slots.
 
 - Page capture and scoring both keep the first 24,000 Unicode code points. Titles use the same rule with a limit of 300 code points. The character 😀 counts once.
 

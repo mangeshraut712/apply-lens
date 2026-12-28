@@ -14,7 +14,7 @@ export function extractPage({ maxText, maxLinks }: { maxText: number; maxLinks: 
   // Bound the input before counting code points as Python does.
   const raw = document.body?.innerText ?? ""
   const text = Array.from(raw.slice(0, maxText * 2)).slice(0, maxText).join("")
-  const anchors = document.querySelectorAll("a[href]")
+  const anchors = document.querySelectorAll<HTMLAnchorElement | HTMLAreaElement | SVGAElement>("a[href], area[href]")
   const links: string[] = []
   const positions = new Map<string, number>()
   for (const node of anchors) {
@@ -22,7 +22,7 @@ export function extractPage({ maxText, maxLinks }: { maxText: number; maxLinks: 
       break
     }
     // SVG anchors expose an SVGAnimatedString, not a resolved URL string.
-    let href = (node as HTMLAnchorElement | SVGAElement).href
+    let href = node.href
     if (typeof href !== "string") {
       const path = node.getAttribute("href")
       if (!path) continue
