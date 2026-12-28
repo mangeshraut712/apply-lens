@@ -29,3 +29,31 @@ test("page titles stay on one line and retain whole code points", () => {
   }
   assert.equal(captureTitle("東京\nDeveloper"), "東京 Developer")
 })
+
+test("SVG and HTML links share the same resolved URL budget", () => {
+  const svg = (path: string) => ({
+    href: { baseVal: path },
+    getAttribute: () => path,
+    baseURI: "https://example.org/v1/",
+  })
+  const links = [
+    svg("http://["), svg("docs"), svg("docs"),
+    { href: "https://example.org/v1/docs" },
+    { href: "https://example.org/sdk" }, svg("pricing"),
+  ]
+  const document = { body: { innerText: "" }, querySelectorAll: () => links }
+  const page = runInNewContext(`(${extractPage.toString()})(limits)`, {
+    document, URL, limits: { maxText: 100, maxLinks: 2 },
+  })
+  assert.deepEqual([...page.links], ["https://example.org/v1/docs", "https://example.org/sdk"])
+})
+
+test("section links share a slot while queries and encoded hashes stay distinct", () => {
+  const docs = "https://example.org/docs"
+  const urls = [docs + "#intro", docs + "#api", docs, docs + "?v=2", docs + "%23", docs + "/extra"]
+  const document = { querySelectorAll: () => urls.map(href => ({ href })) }
+  const page = runInNewContext(`(${extractPage.toString()})(limits)`, {
+    document, limits: { maxText: 100, maxLinks: 3 },
+  })
+  assert.deepEqual([...page.links], [docs, docs + "?v=2", docs + "%23"])
+})
