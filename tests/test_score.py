@@ -277,6 +277,23 @@ def test_alias_spellings_are_not_reported_as_missing_or_extra() -> None:
     assert report["verdict"] == "JD and live product roughly agree."
 
 
+@pytest.mark.parametrize("job, product", [("agent", "agents"), ("agents", "agent")])
+def test_agent_number_does_not_create_opposing_gaps(job: str, product: str) -> None:
+    pages = [
+        _page("https://jobs.example/role", "Role", f"AI {job}"),
+        _page("https://example.com/product", "Product", f"AI {product}"),
+    ]
+    report = build_report(pages)
+    assert report["jd_tech"] == [job]
+    assert report["product_tech"] == [product]
+    assert report["listed_in_jd_missing_on_site"] == []
+    assert report["on_site_not_in_jd"] == []
+    assert report["support_score"] == 100.0
+
+    pages[0]["text"] = "agent agents Python"
+    assert build_report(pages)["support_score"] == 50.0
+
+
 def test_support_score_counts_aliases_once_and_keeps_ordinary_tokens() -> None:
     report = build_report(
         [
