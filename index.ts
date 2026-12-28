@@ -23,7 +23,7 @@ import {
   planFollows,
   redactSecrets,
 } from "./src/net.js"
-import { parseReport } from "./src/report.js"
+import { parseReport, serializeScoringPage } from "./src/report.js"
 
 interface CapturedPage {
   url: string
@@ -161,7 +161,7 @@ async function main(): Promise<void> {
     for (const [index, captured] of pages.entries()) {
       await sandbox.files.write(
         `/tmp/apply-lens/page-${String(index).padStart(2, "0")}.json`,
-        JSON.stringify(captured),
+        serializeScoringPage(captured),
       )
     }
     const scored = await sandbox.commands.run("python3", {
