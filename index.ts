@@ -115,17 +115,19 @@ async function main(): Promise<void> {
       ? args.companyUrl
       : assertPublicHttpUrl(new URL(job.url).origin, "--company")
     const seeded: CapturedPage[] = [job]
+    let companyLanding: string | undefined
     if (companyUrl !== job.url) {
       try {
         const company = await capture(page, companyUrl)
         pages.push(company)
         seeded.push(company)
+        companyLanding = company.url
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : "capture failed"
         console.error(`skip ${oneLine(companyUrl, apiKey)} ${oneLine(message, apiKey)}`)
       }
     }
-    for (const href of planFollows(job.url, companyUrl, seeded, MAX_FOLLOWS)) {
+    for (const href of planFollows(job.url, companyUrl, seeded, MAX_FOLLOWS, companyLanding)) {
       try {
         pages.push(await capture(page, href))
       } catch (err: unknown) {

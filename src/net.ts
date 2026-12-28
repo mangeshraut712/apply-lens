@@ -208,11 +208,16 @@ export function planFollows(
   companyUrl: string,
   pages: readonly { url: string; links: readonly string[] }[],
   maxFollows: number,
+  companyLanding?: string,
 ): string[] {
   if (!Number.isInteger(maxFollows) || maxFollows <= 0) {
     return []
   }
-  const productOrigin = new URL(companyUrl).origin
+  // Use the final origin for an HTTP-to-HTTPS upgrade. Keep the requested
+  // URL in seen so a same-origin redirect cannot spend another slot.
+  const productOrigin = new URL(
+    companyLanding === undefined ? companyUrl : assertLandedUrl(companyUrl, companyLanding),
+  ).origin
   const seen = new Set<string>([jobUrl, companyUrl])
   for (const page of pages) {
     seen.add(page.url)

@@ -166,6 +166,28 @@ describe("oneLine", () => {
 })
 
 describe("planFollows", () => {
+  it("uses the captured HTTPS company site for links from both seeds", () => {
+    const job = "https://jobs.example.com/role"
+    const requested = "http://company.example.com/"
+    const landed = "https://company.example.com/"
+    const pages = [
+      { url: job, links: [landed + "docs"] },
+      { url: landed, links: [landed + "docs#install", landed + "sdk", landed + "pricing"] },
+    ]
+    assert.deepEqual(planFollows(job, requested, pages, 3, landed), [
+      landed + "docs", landed + "sdk", landed + "pricing",
+    ])
+  })
+
+  it("still skips the original company path after a same-origin redirect", () => {
+    const job = "https://jobs.example.com/role"
+    const requested = "https://example.com/product"
+    const landed = "https://example.com/docs"
+    const sdk = "https://example.com/sdk"
+    const pages = [{ url: landed, links: [requested, landed, sdk] }]
+    assert.deepEqual(planFollows(job, requested, pages, 3, landed), [sdk])
+  })
+
   it("spends the budget on distinct scoring pages before trailing slash retries", () => {
     const company = "https://example.com/"
     const job = company + "careers/platform"
