@@ -176,7 +176,7 @@ def _normalized_tokens(words: Iterable[str]) -> set[str]:
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9.+#-]{1,}")
 # Browser innerText retains both discretionary breaks and invisible word joiners.
-_COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad\u2060")
+_COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad")
 _TECH_MODIFIER_RE = re.compile(
     r"(?<![a-z0-9.+#-])([a-z0-9][a-z0-9.+#-]+)-"
     r"(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9])"
@@ -189,7 +189,6 @@ _CONTROL_RE = re.compile(
 _DASHES = str.maketrans(
     {
         "\u00ad": None,
-        "\u2060": None,
         "\u2010": " ",
         "\u2011": " ",
         "\u2012": " ",
@@ -271,6 +270,26 @@ def _technology_parts(word: str) -> list[str]:
     return []
 
 
+def _resolve_joiners(text: str) -> str:
+    """Rejoin known labels without turning separate words into a new token."""
+    if "\u2060" not in text:
+        return text
+
+    def resolve(match: re.Match[str]) -> str:
+        run = match[0]
+        if "\u2060" not in run:
+            return run
+        joined = run.replace("\u2060", "")
+        label = joined.strip(".")
+        if _technology_parts(label) or any(
+            pattern.fullmatch(label) for _, pattern in _BUZZ_PATTERNS
+        ):
+            return joined
+        return run.replace("\u2060", " ")
+
+    return re.sub(r"[a-z0-9.+#\u2060]+", resolve, text)
+
+
 _CLOSING_QUOTE = {"`": "`", '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
 # An apostrophe before a word can start a contraction or a possessive.
 _QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
@@ -303,7 +322,7 @@ def tokens(text: str) -> set[str]:
     # Strip modifiers only from recognized labels. Ordinary compounds,
     # package names and negations such as "Python-free" stay intact.
     # Both passes must agree on compound boundaries, including mixed hyphens.
-    lowered = text.lower().translate(_COMPOUND_DASHES)
+    lowered = _resolve_joiners(text.lower().translate(_COMPOUND_DASHES))
 
     def keep_negation(match: re.Match[str]) -> str:
         # Use a space so both no Go and no-"Go" remain distinct from the idiom no-go.
@@ -537,7 +556,7 @@ def _buzzwords(text: str) -> list[str]:
 
 def _normalize_buzz(text: str) -> str:
     lowered = _CONTROL_RE.sub(" ", text.lower()).translate(_DASHES)
-    return re.sub(r"\s+", " ", lowered)
+    return re.sub(r"\s+", " ", _resolve_joiners(lowered))
 
 
 def _normalize_page(raw: object, name: str) -> CapturedPage:

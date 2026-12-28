@@ -1075,6 +1075,28 @@ def test_word_joiners_keep_unbreakable_labels_and_original_capture_lengths() -> 
     assert report["pages_captured"][1]["chars"] == len(text)
 
 
+def test_positive_posting_labels_match_product_without_joiners() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "C\u2060+\u2060+ Node\u2060.js"),
+        _page("https://example.com/docs", "Docs", "C++ Node.js"),
+    ])
+    assert report["support_score"] == 100.0
+    assert report["jd_tech"] == ["c++", "node.js"]
+
+
+def test_word_joiners_between_words_preserve_separate_evidence() -> None:
+    assert tokens("machine\u2060learning Python\u2060React.js") == tokens(
+        "machine learning Python React.js"
+    )
+    assert tokens("not\u2060React.js") == tokens("not React.js")
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "world\u2060class machine\u2060learning"),
+        _page("https://example.com/docs", "Docs", "world class machine learning"),
+    ])
+    assert report["support_score"] == 100.0
+    assert report["buzzwords"] == ["world class"]
+
+
 def test_word_joiners_preserve_negative_labels_and_real_word_boundaries() -> None:
     report = build_report([
         _page("https://jobs.example/role", "Role", "not React\u2060.js syn\u2060ergy"),
