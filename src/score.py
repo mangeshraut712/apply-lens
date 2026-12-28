@@ -105,6 +105,8 @@ _VERSION_LABELS = _CPP_STANDARDS | _PYTHON_VERSIONS
 
 TECH = {
     "python",
+    ".net",
+    "dotnet",
     *_PYTHON_VERSIONS,
     "java",
     "typescript",
@@ -161,6 +163,7 @@ TECH = {
 _TECH_ALIASES = {
     **dict.fromkeys(_PYTHON_VERSIONS, "python"),
     **dict.fromkeys(_CPP_STANDARDS, "c++"),
+    "dotnet": ".net",
     "reactjs": "react",
     "react.js": "react",
     "vuejs": "vue",
@@ -183,11 +186,13 @@ def _normalized_tokens(words: Iterable[str]) -> set[str]:
 
 
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
-_TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9.+#-]{1,}")
+# Keep the leading period on .NET without treating "net sales" as a technology.
+_LABEL_WORD = r"(?:[a-z0-9]|\.(?=net(?![a-z0-9])))[a-z0-9.+#-]+"
+_TOKEN_RE = re.compile(_LABEL_WORD)
 # Browser innerText retains both discretionary breaks and invisible word joiners.
 _COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad")
 _TECH_MODIFIER_RE = re.compile(
-    r"(?<![a-z0-9.+#-])([a-z0-9][a-z0-9.+#-]+)-"
+    rf"(?<![a-z0-9.+#-])({_LABEL_WORD})-"
     r"(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9])"
 )
 _PAGE_NAME = re.compile(r"page-(\d+)\.json")
@@ -275,7 +280,7 @@ def _technology_parts(word: str) -> list[str]:
     # Only split a stack when every component is a known label. A filename
     # or an ordinary compound ending in .js is not enough to infer a stack.
     # A single plus can separate labels, but the plus signs in C++ cannot.
-    parts = re.split(r"-|(?<=[a-z0-9#])\+(?=[a-z0-9])", word)
+    parts = re.split(r"-|(?<=[a-z0-9#])\+(?=[a-z0-9]|\.net)", word)
     if all(part in TECH or part in _SHORT_TECH for part in parts):
         return parts
     return []
@@ -301,7 +306,7 @@ def _resolve_joiners(text: str) -> str:
         if "\u2060" not in run:
             return run
         joined = run.replace("\u2060", "")
-        label = joined.strip(".")
+        label = joined.rstrip(".") if joined.startswith(".net") else joined.strip(".")
         # Prefer a valid spaced spelling (rock star) over collapsing two words.
         spaced = run.replace("\u2060", " ")
         for _, pattern in _BUZZ_PATTERNS:
@@ -346,18 +351,17 @@ _CLOSING_QUOTE = {"`": "`", '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\
 # An apostrophe before a word can start a contraction or a possessive.
 _QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
 _QUOTE_END = re.compile(rf"""[.{_QUOTE_TRAIL}]*(["`\u201d]|['\u2019](?!\w))""")
-_PAIR_WORD = r"[a-z0-9][a-z0-9.+#-]+"
 _QUOTED_PAIR_WORD = "|".join(
-    rf"{opening}\s*{_PAIR_WORD}[{_QUOTE_TRAIL}]*{closing}(?![\w+#-]|\.[a-z0-9])\.*"
+    rf"{opening}\s*{_LABEL_WORD}[{_QUOTE_TRAIL}]*{closing}(?![\w+#-]|\.[a-z0-9])\.*"
     for opening, closing in _CLOSING_QUOTE.items()
 )
-_PAIR_LABEL = rf"({_PAIR_WORD}|{_QUOTED_PAIR_WORD})"
+_PAIR_LABEL = rf"({_LABEL_WORD}|{_QUOTED_PAIR_WORD})"
 _NEITHER_NOR = re.compile(
     rf"(?<![a-z0-9.+#-])neither\s+{_PAIR_LABEL}\s+nor\s+{_PAIR_LABEL}"
 )
 _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
-    r"""(?:(["'`\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
+    rf"""(?:(["'`\u201c\u2018])\s*)?({_LABEL_WORD})"""
     rf"""(?:(?:[{_QUOTE_TRAIL}][.{_QUOTE_TRAIL}]*)?(["'`\u201d\u2019])"""
     r"""-(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9]))?"""
 )
@@ -430,7 +434,7 @@ def tokens(text: str) -> set[str]:
         lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
     )
     for match in _TOKEN_RE.finditer(lowered):
-        word = match.group(0).strip(".")
+        word = match.group(0).rstrip(".")
         if not word or word in STOP:
             continue
         if ("-" in word or "+" in word) and (parts := _technology_parts(word)):
