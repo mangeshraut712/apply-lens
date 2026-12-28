@@ -192,6 +192,10 @@ button[aria-pressed="true"] {
   background: #24211b;
   color: white;
 }
+article button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
 aside p {
   margin-top: 12px;
 }
