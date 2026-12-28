@@ -175,8 +175,8 @@ def _normalized_tokens(words: Iterable[str]) -> set[str]:
 
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9.+#-]{1,}")
-# Browsers retain discretionary line breaks (&shy;) in innerText.
-_COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad")
+# Browser innerText retains both discretionary breaks and invisible word joiners.
+_COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad\u2060")
 _TECH_MODIFIER_RE = re.compile(
     r"(?<![a-z0-9.+#-])([a-z0-9][a-z0-9.+#-]+)-"
     r"(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9])"
@@ -189,6 +189,7 @@ _CONTROL_RE = re.compile(
 _DASHES = str.maketrans(
     {
         "\u00ad": None,
+        "\u2060": None,
         "\u2010": " ",
         "\u2011": " ",
         "\u2012": " ",

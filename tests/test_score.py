@@ -1063,6 +1063,28 @@ def test_long_posting_url_with_default_port_is_still_a_duplicate() -> None:
     assert report["support_score"] == 50.0
 
 
+def test_word_joiners_keep_unbreakable_labels_and_original_capture_lengths() -> None:
+    text = "C\u2060+\u2060+ Node\u2060.js React\u2060.js"
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "C++ Node.js React.js"),
+        _page("https://example.com/docs", "Docs", text),
+    ])
+    assert report["support_score"] == 100.0
+    assert report["product_tech"] == ["c++", "node.js", "react.js"]
+    assert report["listed_in_jd_missing_on_site"] == []
+    assert report["pages_captured"][1]["chars"] == len(text)
+
+
+def test_word_joiners_preserve_negative_labels_and_real_word_boundaries() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "not React\u2060.js syn\u2060ergy"),
+        _page("https://example.com/docs", "Docs", "synergy"),
+    ])
+    assert report["buzzwords"] == ["synergy"]
+    assert report["support_score"] == 100.0
+    assert tokens("React\u200bPython") == {"react", "python"}
+
+
 def test_browser_soft_hyphens_do_not_split_words_or_technology_labels() -> None:
     posting = "Kubernetes TypeScript PostgreSQL"
     product = "Kuber\u00adnetes Type\u00adScript Postgre\u00adSQL"
