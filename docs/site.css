@@ -132,6 +132,7 @@ select:focus-visible {
 }
 main {
   max-width: 1090px;
+  overflow-wrap: anywhere;
 }
 header b {
   font: bold 28px Georgia;
