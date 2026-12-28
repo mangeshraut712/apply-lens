@@ -175,7 +175,7 @@ def _normalized_tokens(words: Iterable[str]) -> set[str]:
 
 _SHORT_TECH = frozenset({"go", "c#", "f#"})
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9.+#-]{1,}")
-# Browsers retain discretionary line breaks (&shy;) in innerText.
+# Browser innerText retains both discretionary breaks and invisible word joiners.
 _COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad")
 _TECH_MODIFIER_RE = re.compile(
     r"(?<![a-z0-9.+#-])([a-z0-9][a-z0-9.+#-]+)-"
@@ -270,6 +270,67 @@ def _technology_parts(word: str) -> list[str]:
     return []
 
 
+_MAX_LABEL_CHARS = max(map(len, TECH | _SHORT_TECH))
+# Allow invisible breaks inside the label as well as after it.
+_MINIMUM_VERSION_BREAK = re.compile(
+    "(" + "|".join(
+        r"\u2060*".join(map(re.escape, version))
+        for version in sorted(_CPP_STANDARDS) if version.endswith("+")
+    ) + r")\u2060+"
+)
+
+
+def _resolve_joiners(text: str) -> str:
+    """Rejoin known labels without turning separate words into a new token."""
+    if "\u2060" not in text:
+        return text
+
+    def resolve(match: re.Match[str]) -> str:
+        run = match[0]
+        if "\u2060" not in run:
+            return run
+        joined = run.replace("\u2060", "")
+        label = joined.strip(".")
+        # Prefer a valid spaced spelling (rock star) over collapsing two words.
+        spaced = run.replace("\u2060", " ")
+        for _, pattern in _BUZZ_PATTERNS:
+            if pattern.fullmatch(spaced.strip(".")):
+                return spaced
+            if pattern.fullmatch(label):
+                return joined
+        if _technology_parts(label):
+            # Preserve a minimum version's final plus before a word boundary.
+            # Other pluses can still separate stacks such as React+Node.js.
+            if "+\u2060" in run and "c++" in label:
+                run = _MINIMUM_VERSION_BREAK.sub(r"\1 ", run)
+                return run.replace("\u2060", "")
+            return joined
+        # A joiner can separate words and also split a label in the same run.
+        # Keep the longest known label without joining ordinary neighbours.
+        pieces = re.split(r"\u2060+", run)
+        words = []
+        start = 0
+        while start < len(pieces):
+            word = candidate = pieces[start]
+            stop = start + 1
+            for end in range(stop, len(pieces)):
+                if len(candidate) >= _MAX_LABEL_CHARS:
+                    break
+                candidate += pieces[end]
+                key = candidate.rstrip(".")
+                if key in TECH or key in _SHORT_TECH:
+                    word, stop = candidate, end + 1
+            # A split stack can follow an unrelated word boundary.
+            if (words and words[-1].endswith("+") and words[-1] not in _CPP_STANDARDS
+                    and _technology_parts(words[-1] + word)):
+                word = words.pop() + word
+            words.append(word)
+            start = stop
+        return " ".join(words)
+
+    return re.sub(r"[a-z0-9.+#\u2060]+", resolve, text)
+
+
 _CLOSING_QUOTE = {"`": "`", '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\u2019"}
 # An apostrophe before a word can start a contraction or a possessive.
 _QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
@@ -314,7 +375,7 @@ def tokens(text: str) -> set[str]:
     # Strip modifiers only from recognized labels. Ordinary compounds,
     # package names and negations such as "Python-free" stay intact.
     # Both passes must agree on compound boundaries, including mixed hyphens.
-    lowered = text.lower().translate(_COMPOUND_DASHES)
+    lowered = _resolve_joiners(text.lower().translate(_COMPOUND_DASHES))
 
     def keep_negation(match: re.Match[str]) -> str:
         # Use a space so both no Go and no-"Go" remain distinct from the idiom no-go.
@@ -565,7 +626,7 @@ def _buzzwords(text: str) -> list[str]:
 
 def _normalize_buzz(text: str) -> str:
     lowered = _CONTROL_RE.sub(" ", text.lower()).translate(_DASHES)
-    return re.sub(r"\s+", " ", lowered)
+    return re.sub(r"\s+", " ", _resolve_joiners(lowered))
 
 
 def _normalize_page(raw: object, name: str) -> CapturedPage:

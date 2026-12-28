@@ -1063,6 +1063,91 @@ def test_long_posting_url_with_default_port_is_still_a_duplicate() -> None:
     assert report["support_score"] == 50.0
 
 
+def test_word_joiners_keep_unbreakable_labels_and_original_capture_lengths() -> None:
+    text = "C\u2060+\u2060+ Node\u2060.js React\u2060.js"
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "C++ Node.js React.js"),
+        _page("https://example.com/docs", "Docs", text),
+    ])
+    assert report["support_score"] == 100.0
+    assert report["product_tech"] == ["c++", "node.js", "react.js"]
+    assert report["listed_in_jd_missing_on_site"] == []
+    assert report["pages_captured"][1]["chars"] == len(text)
+
+
+def test_positive_posting_labels_match_product_without_joiners() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "C\u2060+\u2060+ Node\u2060.js"),
+        _page("https://example.com/docs", "Docs", "C++ Node.js"),
+    ])
+    assert report["support_score"] == 100.0
+    assert report["jd_tech"] == ["c++", "node.js"]
+
+
+def test_joiners_can_separate_words_and_split_a_label_in_the_same_run() -> None:
+    text = "Python\u2060C\u2060+\u2060+"
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "Python C++"),
+        _page("https://example.com/docs", "Docs", text),
+    ])
+    assert report["support_score"] == 100
+    assert report["product_tech"] == ["c++", "python"]
+    assert report["pages_captured"][1]["chars"] == len(text)
+    assert tokens("machine\u2060Re\u2060act.js") == tokens("machine React.js")
+    assert tokens("Go\u2060Type\u2060Script.") == tokens("Go TypeScript.")
+    assert tokens("not\u2060Re\u2060act.js") == tokens("not React.js")
+    assert tokens("machine\u2060learning") == tokens("machine learning")
+
+
+@pytest.mark.parametrize("plain,joined", [
+    ("rock star developers", "rock\u2060star developers"),
+    ("rock stars", "rock\u2060\u2060stars"),
+])
+def test_word_joiners_preserve_spaced_buzzword_overlap(plain: str, joined: str) -> None:
+    for job, site in ((plain, joined), (joined, plain)):
+        report = build_report([{"text": job}, {"text": site}])
+        assert report["support_score"] == 100.0
+        assert report["buzzwords"] == ["rockstar"]
+
+
+@pytest.mark.parametrize("version", ["C++17+", "C++20+", "C++23+"])
+def test_word_joiner_after_minimum_version_preserves_qualifier(version: str) -> None:
+    report = build_report([
+        {"text": f"{version}\u2060Python"},
+        {"text": f"{version} Python"},
+    ])
+    assert report["jd_tech"] == report["product_tech"] == [version.lower(), "python"]
+    assert report["support_score"] == 100.0
+    assert tokens(f"{version}\u2060React+\u2060Node.js") == {version.lower(), "react", "node.js"}
+    assert tokens(f"{version[:-1]}\u2060React+\u2060Node.js") == {
+        version[:-1].lower(), "react", "node.js"
+    }
+    assert tokens(f"{version}Python") == {version[:-1].lower(), "python"}
+
+
+def test_word_joiners_between_words_preserve_separate_evidence() -> None:
+    assert tokens("machine\u2060learning Python\u2060React.js") == tokens(
+        "machine learning Python React.js"
+    )
+    assert tokens("not\u2060React.js") == tokens("not React.js")
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "world\u2060class machine\u2060learning"),
+        _page("https://example.com/docs", "Docs", "world class machine learning"),
+    ])
+    assert report["support_score"] == 100.0
+    assert report["buzzwords"] == ["world class"]
+
+
+def test_word_joiners_preserve_negative_labels_and_real_word_boundaries() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "not React\u2060.js syn\u2060ergy"),
+        _page("https://example.com/docs", "Docs", "synergy"),
+    ])
+    assert report["buzzwords"] == ["synergy"]
+    assert report["support_score"] == 100.0
+    assert tokens("React\u200bPython") == {"react", "python"}
+
+
 def test_browser_soft_hyphens_do_not_split_words_or_technology_labels() -> None:
     posting = "Kubernetes TypeScript PostgreSQL"
     product = "Kuber\u00adnetes Type\u00adScript Postgre\u00adSQL"
