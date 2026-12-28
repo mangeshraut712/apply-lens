@@ -178,7 +178,18 @@ _TECH_ALIASES = {
 }
 
 
+def _is_python_patch(word: str) -> bool:
+    # Require a supported major.minor prefix and a complete numeric patch.
+    minor, _, patch = word.removesuffix("+").rpartition(".")
+    return (
+        "." in minor and minor in _PYTHON_VERSIONS and not minor.endswith("+")
+        and patch.isascii() and patch.isdigit()
+    )
+
+
 def _canonical_tech(word: str) -> str:
+    if _is_python_patch(word):
+        return "python"
     return _TECH_ALIASES.get(word, word)
 
 
@@ -287,22 +298,35 @@ class CliConfig:
     root: Path
 
 
+def _known_label(word: str) -> bool:
+    return word in TECH or word in _SHORT_TECH or _is_python_patch(word)
+
+
 def _technology_parts(word: str) -> list[str]:
     # Only split a stack when every component is a known label. A filename
     # or an ordinary compound ending in .js is not enough to infer a stack.
     # A single plus can separate labels, but the plus signs in C++ cannot.
     parts = re.split(r"-|(?<=[a-z0-9#])\+(?=[a-z0-9]|\.net)", word)
-    if all(part in TECH or part in _SHORT_TECH for part in parts):
+    if all(_known_label(part) for part in parts):
         return parts
     return []
 
 
 _MAX_LABEL_CHARS = max(map(len, TECH | _SHORT_TECH))
-# Allow invisible breaks inside the label as well as after it.
+
+
+def _minimum_pattern(version: str) -> str:
+    # Allow invisible breaks inside a label, including its optional patch number.
+    pattern = r"\u2060*".join(map(re.escape, version))
+    if version in _PYTHON_VERSIONS and "." in version:
+        pattern += r"(?:\u2060*\.(?:\u2060*[0-9])+)?"
+    return pattern + r"\u2060*\+"
+
+
 _MINIMUM_VERSION_BREAK = re.compile(
     "(" + "|".join(
-        r"\u2060*".join(map(re.escape, version))
-        for version in sorted(_VERSION_LABELS) if version.endswith("+")
+        _minimum_pattern(version)
+        for version in sorted(_VERSION_LABELS) if not version.endswith("+")
     ) + r")\u2060+"
 )
 
@@ -348,10 +372,11 @@ def _resolve_joiners(text: str) -> str:
                     break
                 candidate += pieces[end]
                 key = candidate.rstrip(".")
-                if key in TECH or key in _SHORT_TECH:
+                if _known_label(key):
                     word, stop = candidate, end + 1
             # A split stack can follow an unrelated word boundary.
             if (words and words[-1].endswith("+") and words[-1] not in _VERSION_LABELS
+                    and not _is_python_patch(words[-1])
                     and _technology_parts(words[-1] + word)):
                 word = words.pop() + word
             words.append(word)
@@ -679,7 +704,7 @@ def _tech_list(words: set[str]) -> list[str]:
 def _is_tech(word: str) -> bool:
     if " " in word or word.startswith(("non-", "not-", "no-")):
         return False
-    return word in TECH or word in _SHORT_TECH or word.endswith((".js", ".ts"))
+    return _known_label(word) or word.endswith((".js", ".ts"))
 
 
 def _verdict(product_pages: int, prod_tok: set[str], support: float, missing: list[str]) -> str:
