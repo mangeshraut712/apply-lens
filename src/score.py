@@ -14,7 +14,7 @@ import tempfile
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 from urllib.parse import urlsplit, urlunsplit
 
 # Sandbox contract: index.ts writes captures here. `npm run score:fixtures`
@@ -248,6 +248,8 @@ class Report(TypedDict):
     support_score: float
     jd_tech: list[str]
     product_tech: list[str]
+    jd_tech_total: NotRequired[int]
+    product_tech_total: NotRequired[int]
     listed_in_jd_missing_on_site: list[str]
     on_site_not_in_jd: list[str]
     buzzwords: list[str]
@@ -493,7 +495,7 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
     verdict = _verdict(len(product), prod_tok, support, missing)
 
     questions = _questions(prod_tech, missing)
-    return {
+    report: Report = {
         "job_url": _one_line(job["url"]),
         "job_title": job["title"],
         "pages_captured": [
@@ -509,6 +511,18 @@ def build_report(pages: Sequence[Mapping[str, object]]) -> Report:
         "interview_questions": questions,
         "verdict": verdict if jd_tok else _NO_POSTING_TEXT,
     }
+    if len(jd_tech) > _TECH_LIST_LIMIT:
+        report["jd_tech_total"] = len(jd_tech)
+    if len(prod_tech) > _TECH_LIST_LIMIT:
+        report["product_tech_total"] = len(prod_tech)
+    return report
+
+
+def _tech_summary(labels: list[str], total: int | None) -> str:
+    summary = ", ".join(labels) or "_(none detected)_"
+    if total is not None and total > len(labels):
+        return f"{summary} _(showing {len(labels)} of {total})_"
+    return summary
 
 
 def render_markdown(report: Report) -> str:
@@ -525,10 +539,10 @@ def render_markdown(report: Report) -> str:
         f"**Verdict:** {report['verdict']}",
         "",
         "## Tech listed in the posting",
-        ", ".join(report["jd_tech"]) or "_(none detected)_",
+        _tech_summary(report["jd_tech"], report.get("jd_tech_total")),
         "",
         "## Tech visible on the live site",
-        ", ".join(report["product_tech"]) or "_(none detected)_",
+        _tech_summary(report["product_tech"], report.get("product_tech_total")),
         "",
         "## In the JD, missing from the site",
         ", ".join(report["listed_in_jd_missing_on_site"]) or empty_comparison,
