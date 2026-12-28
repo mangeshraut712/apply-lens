@@ -16,16 +16,32 @@ export function extractPage({ maxText, maxLinks }: { maxText: number; maxLinks: 
   const text = Array.from(raw.slice(0, maxText * 2)).slice(0, maxText).join("")
   const anchors = document.querySelectorAll("a[href]")
   const links: string[] = []
-  const seen = new Set<string>()
+  const positions = new Map<string, number>()
   for (const node of anchors) {
     if (links.length >= maxLinks) {
       break
     }
-    const href = (node as HTMLAnchorElement).href
-    if (href.length === 0 || seen.has(href)) {
+    // SVG anchors expose an SVGAnimatedString, not a resolved URL string.
+    let href = (node as HTMLAnchorElement | SVGAElement).href
+    if (typeof href !== "string") {
+      const path = node.getAttribute("href")
+      if (!path) continue
+      try {
+        href = new URL(path, node.baseURI).href
+      } catch {
+        continue
+      }
+    }
+    if (!href) continue
+    // The planner visits a document once regardless of its section links.
+    // Keep an original URL for validation, preferring a shorter fragment.
+    const key = href.split("#", 1)[0]
+    const position = positions.get(key)
+    if (position !== undefined) {
+      if (href.length < links[position].length) links[position] = href
       continue
     }
-    seen.add(href)
+    positions.set(key, links.length)
     links.push(href)
   }
   return { text, links }
