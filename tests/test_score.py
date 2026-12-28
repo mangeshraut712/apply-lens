@@ -1337,3 +1337,20 @@ def test_word_joiners_do_not_turn_a_domain_suffix_into_dotnet(domain: str) -> No
     assert report["product_tech"] == []
     assert tokens(domain) == tokens(domain.replace("\u2060", ""))
     assert tokens(f"{domain}\u2060React") == tokens(domain) | {"react"}
+
+
+@pytest.mark.parametrize("space", [" ", "\n", "\t", "\u00a0"])
+def test_wrapped_plus_keeps_both_skills(space: str) -> None:
+    pair = _page("https://jobs.example/role", "Role", f"React+{space}Node.js-based")
+    plain = _page("https://example.org/docs", "Docs", "React Node")
+    for pages in ([pair, plain], [plain, pair]):
+        report = build_report(pages)
+        assert report["support_score"] == 100.0
+        assert report["listed_in_jd_missing_on_site"] == report["on_site_not_in_jd"] == []
+
+
+def test_wrapped_plus_respects_label_boundaries() -> None:
+    assert tokens("Go+ K8s+ .NET") == {"go", "k8s", ".net"}
+    assert tokens("not React+ Node.js") == tokens("not React + Node.js")
+    assert tokens("C++ Python3.12+ C++20+ React") == {"c++", "python3.12+", "c++20+", "react"}
+    assert tokens("React+ Native widget+ React") == {"react+", "native", "widget+", "react"}

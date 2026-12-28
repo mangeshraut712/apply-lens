@@ -189,6 +189,7 @@ _SHORT_TECH = frozenset({"go", "c#", "f#"})
 # Keep the leading period on .NET without treating "net sales" as a technology.
 _LABEL_WORD = r"(?:[a-z0-9]|\.(?=net(?![a-z0-9])))[a-z0-9.+#-]+"
 _TOKEN_RE = re.compile(_LABEL_WORD)
+_WRAPPED_PLUS = re.compile(rf"(?<![a-z0-9.+#-])({_LABEL_WORD})\+(?=\s+({_LABEL_WORD}))")
 # Browser innerText retains both discretionary breaks and invisible word joiners.
 _COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad")
 _TECH_MODIFIER_RE = re.compile(
@@ -394,6 +395,21 @@ def tokens(text: str) -> set[str]:
     # package names and negations such as "Python-free" stay intact.
     # Both passes must agree on compound boundaries, including mixed hyphens.
     lowered = _resolve_joiners(text.lower().translate(_COMPOUND_DASHES))
+
+    def separate_stack(match: re.Match[str]) -> str:
+        # Treat a line break after a separator like spaces on both sides.
+        # Keep the plus in minimum versions and leave unknown compounds alone.
+        left, right = match.groups()
+        if match[0] in _VERSION_LABELS or not _technology_parts(left):
+            return match[0]
+        right = right.rstrip(".")
+        if not _technology_parts(_strip_tech_modifier(right)) and not (
+            right.endswith("+") and _technology_parts(right[:-1])
+        ):
+            return match[0]
+        return left
+
+    lowered = _WRAPPED_PLUS.sub(separate_stack, lowered)
 
     def keep_negation(match: re.Match[str]) -> str:
         # Use a space so both no Go and no-"Go" remain distinct from the idiom no-go.
