@@ -1088,3 +1088,30 @@ def test_soft_hyphens_preserve_negations_and_buzzword_matches() -> None:
     assert report["buzzwords"] == ["synergy"]
     assert report["support_score"] == 100.0
     assert tokens("non-profit go-to") == {"non-profit", "go-to"}
+
+
+@pytest.mark.parametrize("job,site", [
+    ("Python Node.js", "We use neither Python nor Node.js."),
+    ("Kubernetes PostgreSQL", "Neither K8s nor Postgres."),
+    ("C++ Go", "NEITHER C++20 NOR Go"),
+])
+def test_neither_nor_does_not_supply_product_evidence(job: str, site: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", job),
+        _page("https://example.com/docs", "Docs", site),
+    ])
+    assert report["support_score"] == 0.0
+    assert report["product_tech"] == []
+    assert report["listed_in_jd_missing_on_site"] == report["jd_tech"]
+
+
+def test_neither_nor_preserves_positive_mentions_and_ordinary_prose() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "Neither Python nor Node.js. Python"),
+        _page("https://example.com/docs", "Docs", "Python"),
+    ])
+    assert report["support_score"] == 100.0
+    assert report["jd_tech"] == ["python"]
+    assert tokens("neither slow nor fast") == {"neither", "slow", "nor", "fast"}
+    assert "go" in tokens("neither slow nor Go")
+    assert "react" in tokens("neither React nor custom-lib")

@@ -274,6 +274,9 @@ _CLOSING_QUOTE = {"`": "`", '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\
 # An apostrophe before a word can start a contraction or a possessive.
 _QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
 _QUOTE_END = re.compile(rf"""[.{_QUOTE_TRAIL}]*(["`\u201d]|['\u2019](?!\w))""")
+_NEITHER_NOR = re.compile(
+    r"(?<![a-z0-9.+#-])neither\s+([a-z0-9][a-z0-9.+#-]+)\s+nor\s+([a-z0-9][a-z0-9.+#-]+)"
+)
 _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
     r"""(?:(["'`\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
@@ -324,6 +327,14 @@ def tokens(text: str) -> set[str]:
         found.add(f"{prefix} {word}")
         return " "
 
+    def keep_negated_pair(match: re.Match[str]) -> str:
+        # Only expand a pair of recognized labels. Preserve ordinary prose.
+        left, right = match.groups()
+        if not (_technology_parts(left) and _technology_parts(right.rstrip("."))):
+            return match[0]
+        return f"not {left} not {right}"
+
+    lowered = _NEITHER_NOR.sub(keep_negated_pair, lowered)
     lowered = _LABEL_NEGATION.sub(keep_negation, lowered)
     lowered = _TECH_MODIFIER_RE.sub(
         lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
