@@ -57,3 +57,23 @@ test("section links share a slot while queries and encoded hashes stay distinct"
   })
   assert.deepEqual([...page.links], [docs, docs + "?v=2", docs + "%23"])
 })
+
+test("image map links share document order and the distinct link limit with anchors", () => {
+  const docs = "https://example.org/docs"
+  const nodes = [
+    { tag: "area", href: docs + "#start" },
+    { tag: "a", href: docs },
+    { tag: "area", href: "https://example.org/pricing" },
+    { tag: "a", href: "https://example.org/sdk" },
+  ]
+  const document = {
+    querySelectorAll(selector: string) {
+      const selectors = selector.split(",").map(part => part.trim())
+      return nodes.filter(node => selectors.includes(`${node.tag}[href]`))
+    },
+  }
+  const page = runInNewContext(`(${extractPage.toString()})(limits)`, {
+    document, limits: { maxText: 100, maxLinks: 2 },
+  })
+  assert.deepEqual([...page.links], [docs, "https://example.org/pricing"])
+})
