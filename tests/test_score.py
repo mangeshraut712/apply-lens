@@ -53,6 +53,7 @@ PRODUCT_TECH = [
     "playwright",
     "puppeteer",
     "python",
+    "python3",
     "rag",
     "sandbox",
     "typescript",
@@ -118,6 +119,7 @@ def test_fixture_report_matches_checked_in_capture() -> None:
         "llm",
         "puppeteer",
         "python",
+        "python3",
         "rag",
         "sandbox",
     ]
@@ -1269,3 +1271,28 @@ def test_quoted_denied_pair_is_not_product_evidence(phrase: str) -> None:
 ])
 def test_quoted_pair_requires_two_whole_labels(phrase: str) -> None:
     assert {"python", "node.js"} <= tokens(phrase)
+
+
+@pytest.mark.parametrize("label", ["Python3", "Python3.12", "Python3.11+", "Python2.7"])
+def test_compact_python_versions_match_in_both_directions(label: str) -> None:
+    job = _page("https://jobs.example/role", "Role", label)
+    site = _page("https://example.com/docs", "Docs", "Python")
+    for pages in ([job, site], [site, job]):
+        report = build_report(pages)
+        assert report["support_score"] == 100.0
+        assert report["listed_in_jd_missing_on_site"] == report["on_site_not_in_jd"] == []
+        assert report["jd_tech"] == [pages[0]["text"].lower()]
+
+
+def test_python_version_evidence_respects_stacks_and_negations() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "Python3.12+Django, Python3"),
+        _page("https://example.com/docs", "Docs", "Django, not Python3.12. python3-dev python311"),
+    ])
+    assert report["support_score"] == 50.0
+    assert report["listed_in_jd_missing_on_site"] == ["python3", "python3.12"]
+    assert report["product_tech"] == ["django"]
+
+
+def test_minimum_python_version_keeps_plus_before_joined_label() -> None:
+    assert tokens("Python3.12+\u2060React") == {"python3.12+", "react"}
