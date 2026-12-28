@@ -558,16 +558,19 @@ def _field_str(value: object, name: str, field: str) -> str:
 
 
 def _dedupe_pages(pages: list[CapturedPage]) -> list[CapturedPage]:
-    seen: set[str] = set()
+    positions: dict[str, int] = {}
     unique: list[CapturedPage] = []
     for index, page in enumerate(pages):
         key = _canonical_url_key(page["url"])
         if not key:
             key = f"\0{index}"
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(page)
+        position = positions.get(key)
+        if position is None:
+            positions[key] = len(unique)
+            unique.append(page)
+        elif position != 0 and not tokens(unique[position]["text"]) and tokens(page["text"]):
+            # Keep the posting fixed. A retry can supply missing product evidence.
+            unique[position] = page
     return unique
 
 
