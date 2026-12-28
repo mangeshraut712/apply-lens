@@ -261,7 +261,8 @@ class CliConfig:
 def _technology_parts(word: str) -> list[str]:
     # Only split a stack when every component is a known label. A filename
     # or an ordinary compound ending in .js is not enough to infer a stack.
-    parts = word.split("-")
+    # A single plus can separate labels, but the plus signs in C++ cannot.
+    parts = re.split(r"-|(?<=[a-z0-9#])\+(?=[a-z0-9])", word)
     if all(part in TECH or part in _SHORT_TECH for part in parts):
         return parts
     return []
@@ -329,7 +330,7 @@ def tokens(text: str) -> set[str]:
         word = match.group(0).strip(".")
         if not word or word in STOP:
             continue
-        if "-" in word and (parts := _technology_parts(word)):
+        if ("-" in word or "+" in word) and (parts := _technology_parts(word)):
             found.update(parts)
         elif len(word) > 2 or word in _SHORT_TECH:
             found.add(word)

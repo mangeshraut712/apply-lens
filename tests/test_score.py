@@ -863,14 +863,14 @@ def test_mixed_hyphens_preserve_compound_boundaries(left: str, right: str) -> No
     assert tokens(f"React{left}Native Python{right}free") == {"react-native", "python-free"}
 
 
-@pytest.mark.parametrize("dash", ["-", "\u2010", "\u2011", "\u2013"])
-def test_paired_technologies_keep_individual_mentions(dash: str) -> None:
+@pytest.mark.parametrize("separator", ["+", "-", "\u2010", "\u2011", "\u2013"])
+def test_paired_technologies_keep_individual_mentions(separator: str) -> None:
     for plain, pair in [
-        ("Python Django", f"Python{dash}Django"),
-        ("React Node", f"React.js{dash}Node.js"),
-        ("React Vue Node", f"React.js{dash}Vue.js{dash}Node.js"),
-        ("Go Kubernetes", f"Go{dash}K8s-powered"),
-        ("C++ Python", f"C++20{dash}Python"),
+        ("Python Django", f"Python{separator}Django"),
+        ("React Node", f"React.js{separator}Node.js"),
+        ("React Vue Node", f"React.js{separator}Vue.js{separator}Node.js"),
+        ("Go Kubernetes", f"Go{separator}K8s-powered"),
+        ("C++ Python", f"C++20{separator}Python"),
     ]:
         for job, site in ((plain, pair), (pair, plain)):
             report = build_report([
@@ -880,6 +880,12 @@ def test_paired_technologies_keep_individual_mentions(dash: str) -> None:
             assert report["support_score"] == 100.0
             assert report["listed_in_jd_missing_on_site"] == []
             assert report["on_site_not_in_jd"] == []
+
+
+def test_plus_stacks_respect_negation_and_preserve_unknown_labels() -> None:
+    assert tokens("not React+Node.js") == {"not react+node.js"}
+    assert tokens("C++20+-Python") == {"c++20+", "python"}
+    assert tokens("C++ foo+bar widget+React") == {"c++", "foo+bar", "widget+react"}
 
 
 def test_negated_dotted_labels_are_not_technology_mentions() -> None:
