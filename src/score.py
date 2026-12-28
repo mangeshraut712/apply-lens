@@ -96,8 +96,16 @@ STOP = {
 _CPP_STANDARDS = {"c++98", "c++03", "c++11", "c++14", "c++17", "c++20", "c++23", "c++26"}
 _CPP_STANDARDS |= {f"{label}+" for label in _CPP_STANDARDS}
 
+# Match compact major and minor labels, not package names such as python3-dev.
+_PYTHON_VERSIONS = {"python2", "python3", "python2.7"}
+_PYTHON_VERSIONS.update(f"python3.{minor}" for minor in range(16))
+_PYTHON_VERSIONS |= {f"{label}+" for label in _PYTHON_VERSIONS}
+
+_VERSION_LABELS = _CPP_STANDARDS | _PYTHON_VERSIONS
+
 TECH = {
     "python",
+    *_PYTHON_VERSIONS,
     "java",
     "typescript",
     "javascript",
@@ -151,6 +159,7 @@ TECH = {
 
 # Spellings already in TECH (and go in _SHORT_TECH) that name the same tool.
 _TECH_ALIASES = {
+    **dict.fromkeys(_PYTHON_VERSIONS, "python"),
     **dict.fromkeys(_CPP_STANDARDS, "c++"),
     "reactjs": "react",
     "react.js": "react",
@@ -277,7 +286,7 @@ _MAX_LABEL_CHARS = max(map(len, TECH | _SHORT_TECH))
 _MINIMUM_VERSION_BREAK = re.compile(
     "(" + "|".join(
         r"\u2060*".join(map(re.escape, version))
-        for version in sorted(_CPP_STANDARDS) if version.endswith("+")
+        for version in sorted(_VERSION_LABELS) if version.endswith("+")
     ) + r")\u2060+"
 )
 
@@ -303,7 +312,7 @@ def _resolve_joiners(text: str) -> str:
         if _technology_parts(label):
             # Preserve a minimum version's final plus before a word boundary.
             # Other pluses can still separate stacks such as React+Node.js.
-            if "+\u2060" in run and "c++" in label:
+            if "+\u2060" in run and ("c++" in label or "python" in label):
                 run = _MINIMUM_VERSION_BREAK.sub(r"\1 ", run)
                 return run.replace("\u2060", "")
             return joined
@@ -323,7 +332,7 @@ def _resolve_joiners(text: str) -> str:
                 if key in TECH or key in _SHORT_TECH:
                     word, stop = candidate, end + 1
             # A split stack can follow an unrelated word boundary.
-            if (words and words[-1].endswith("+") and words[-1] not in _CPP_STANDARDS
+            if (words and words[-1].endswith("+") and words[-1] not in _VERSION_LABELS
                     and _technology_parts(words[-1] + word)):
                 word = words.pop() + word
             words.append(word)
