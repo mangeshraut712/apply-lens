@@ -1296,3 +1296,44 @@ def test_python_version_evidence_respects_stacks_and_negations() -> None:
 
 def test_minimum_python_version_keeps_plus_before_joined_label() -> None:
     assert tokens("Python3.12+\u2060React") == {"python3.12+", "react"}
+
+
+def test_dotnet_is_distinct_from_ordinary_net_and_domains() -> None:
+    posting = _page("https://jobs.example/role", "Role", ".NET")
+    site = _page("https://example.org/docs", "Docs", "Net sales from example.net")
+    report = build_report([posting, site])
+    assert report["support_score"] == 0.0
+    assert report["listed_in_jd_missing_on_site"] == [".net"]
+    assert report["product_tech"] == []
+    assert tokens("net sales") == {"net", "sales"}
+
+
+@pytest.mark.parametrize("label", [".NET.", ".NET-based", ".N\u2060ET", "dotnet"])
+def test_dotnet_keeps_its_leading_period_and_matches_the_cli_name(label: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "C#+.NET"),
+        _page("https://example.org/docs", "Docs", f"C# {label}"),
+    ])
+    assert report["jd_tech"] == [".net", "c#"]
+    assert report["support_score"] == 100.0
+    assert report["on_site_not_in_jd"] == report["listed_in_jd_missing_on_site"] == []
+
+
+def test_dotnet_negation_preserves_independent_mentions() -> None:
+    assert tokens("neither .NET nor Python") == {"not .net", "not python"}
+    assert tokens('not ".NET" and .NET') == {"not .net", ".net"}
+
+
+@pytest.mark.parametrize("domain", [
+    "example\u2060.net", "example.\u2060net", "example\u2060.n\u2060et",
+    "docs.example\u2060\u2060.NET", "my-site\u2060.net",
+])
+def test_word_joiners_do_not_turn_a_domain_suffix_into_dotnet(domain: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "dotnet"),
+        _page("https://example.org/docs", "Docs", domain),
+    ])
+    assert report["support_score"] == 0.0
+    assert report["product_tech"] == []
+    assert tokens(domain) == tokens(domain.replace("\u2060", ""))
+    assert tokens(f"{domain}\u2060React") == tokens(domain) | {"react"}
