@@ -1384,3 +1384,29 @@ def test_compatibility_modifier_boundaries() -> None:
     assert tokens('not "Playwright"-compatible') == {"not playwright"}
     assert tokens("Playwright-compatible-tools") == {"playwright-compatible-tools"}
     assert tokens("backward-compatible") == {"backward-compatible"}
+
+
+@pytest.mark.parametrize("phrase", [
+    "Neither Python, Java, nor Go.",
+    "Neither Python, Java nor Go.",
+    "Neither Python nor Java nor Go.",
+    "Neither \u2018Python\u2019, Java-based, nor `Go`.",
+])
+def test_denied_list_does_not_inflate_support(phrase: str) -> None:
+    job = _page("https://jobs.example/role", "Role", "Python Java Go")
+    site = _page("https://example.com/docs", "Docs", phrase + " We use Rust.")
+    report = build_report([job, site])
+    assert report["support_score"] == 0
+    assert report["product_tech"] == ["rust"]
+    assert report["listed_in_jd_missing_on_site"] == ["go", "java", "python"]
+    site["text"] += " Java is used separately."
+    assert build_report([job, site])["product_tech"] == ["java", "rust"]
+
+
+def test_denied_list_stops_before_positive_evidence() -> None:
+    assert "go" in tokens("Neither Python nor Java, Go is used instead.")
+    assert "java" in tokens("Neither Python, Java and Go")
+    assert "python" in tokens("Neither Python, custom-lib nor Go")
+    assert "python" not in tokens("Neither Python nor Go nor custom-lib")
+    assert "custom-lib" in tokens("Neither Python nor Go nor custom-lib")
+    assert "python" not in tokens("Neither Python, nor Go")

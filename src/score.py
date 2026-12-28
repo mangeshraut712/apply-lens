@@ -360,9 +360,11 @@ _QUOTED_PAIR_WORD = "|".join(
     rf"{opening}\s*{_LABEL_WORD}[{_QUOTE_TRAIL}]*{closing}(?![\w+#-]|\.[a-z0-9])\.*"
     for opening, closing in _CLOSING_QUOTE.items()
 )
-_PAIR_LABEL = rf"({_LABEL_WORD}|{_QUOTED_PAIR_WORD})"
+_LIST_LABEL = rf"(?:{_LABEL_WORD}|{_QUOTED_PAIR_WORD})"
+_NOR_ITEM = re.compile(rf",?\s+nor\s+({_LIST_LABEL})")
 _NEITHER_NOR = re.compile(
-    rf"(?<![a-z0-9.+#-])neither\s+{_PAIR_LABEL}\s+nor\s+{_PAIR_LABEL}"
+    rf"(?<![a-z0-9.+#-])neither\s+({_LIST_LABEL}(?:,\s*{_LIST_LABEL})*)"
+    rf"((?:{_NOR_ITEM.pattern})+)"
 )
 _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
@@ -432,23 +434,30 @@ def tokens(text: str) -> set[str]:
         found.add(f"{prefix} {word}")
         return " "
 
-    def keep_negated_pair(match: re.Match[str]) -> str:
-        # Only expand a pair of recognized labels. Preserve ordinary prose.
-        # The pattern pairs each opening quote with its own closing mark.
-        # Allow the same punctuation inside quotes as for a single denial.
-        # Keep internal dots such as the one in Node.js.
+    def keep_negated_list(match: re.Match[str]) -> str:
+        # Read whole labels so punctuation inside quotes never separates items.
         def label(word: str) -> str:
             word = word.rstrip(".")
             if word[0] not in _CLOSING_QUOTE:
                 return word
             return re.sub(rf"[.{_QUOTE_TRAIL}]+$", "", word[1:-1].lstrip())
 
-        left, right = map(label, match.groups())
-        if not all(_technology_parts(_strip_tech_modifier(word)) for word in (left, right)):
+        words = [label(item) for item in re.findall(_LIST_LABEL, match[1])]
+        if not all(_technology_parts(_strip_tech_modifier(word)) for word in words):
             return match[0]
-        return f"not {left} not {right}"
+        end = 0
+        for item in _NOR_ITEM.finditer(match[2]):
+            word = label(item[1])
+            if not _technology_parts(_strip_tech_modifier(word)):
+                # Preserve a valid pair before an unrelated continuation.
+                if not end:
+                    return match[0]
+                break
+            words.append(word)
+            end = item.end()
+        return " ".join(f"not {word}" for word in words) + match[2][end:]
 
-    lowered = _NEITHER_NOR.sub(keep_negated_pair, lowered)
+    lowered = _NEITHER_NOR.sub(keep_negated_list, lowered)
     lowered = _LABEL_NEGATION.sub(keep_negation, lowered)
     lowered = _TECH_MODIFIER_RE.sub(
         lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
