@@ -374,6 +374,9 @@ _NONUSE = re.compile(
     rf"({_LIST_LABEL}(?:(?:,\s*{_LIST_LABEL})+(?=,?\s+or\s+{_LIST_LABEL}))?)"
     rf"((?:{_OR_ITEM.pattern})*)"
 )
+_EXCLUSIVE_USE = re.compile(
+    r"\s+(?:exclusively|alone|only|solely|by\s+(?:itself|themselves)|on\s+(?:its|their)\s+own)\b"
+)
 _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
     rf"""(?:(["'`\u201c\u2018])\s*)?({_LABEL_WORD})"""
@@ -443,6 +446,15 @@ def tokens(text: str) -> set[str]:
         return " "
 
     def keep_negated_list(match: re.Match[str]) -> str:
+        # "We don't use Python alone" still describes a Python stack.
+        # Inspect the full match so a list cannot backtrack to a shorter denial.
+        if (
+            match.re is _NONUSE
+            and not match[0].endswith(".")
+            and _EXCLUSIVE_USE.match(match.string, match.end())
+        ):
+            return match[0]
+
         # Read whole labels so punctuation inside quotes never separates items.
         def label(word: str) -> str:
             word = word.rstrip(".")
