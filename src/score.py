@@ -270,6 +270,9 @@ def _technology_parts(word: str) -> list[str]:
     return []
 
 
+_MAX_LABEL_CHARS = max(map(len, TECH | _SHORT_TECH))
+
+
 def _resolve_joiners(text: str) -> str:
     """Rejoin known labels without turning separate words into a new token."""
     if "\u2060" not in text:
@@ -285,7 +288,24 @@ def _resolve_joiners(text: str) -> str:
             pattern.fullmatch(label) for _, pattern in _BUZZ_PATTERNS
         ):
             return joined
-        return run.replace("\u2060", " ")
+        # A joiner can separate words and also split a label in the same run.
+        # Keep the longest known label without joining ordinary neighbours.
+        pieces = re.split(r"\u2060+", run)
+        words = []
+        start = 0
+        while start < len(pieces):
+            word = candidate = pieces[start]
+            stop = start + 1
+            for end in range(stop, len(pieces)):
+                if len(candidate) >= _MAX_LABEL_CHARS:
+                    break
+                candidate += pieces[end]
+                key = candidate.rstrip(".")
+                if key in TECH or key in _SHORT_TECH:
+                    word, stop = candidate, end + 1
+            words.append(word)
+            start = stop
+        return " ".join(words)
 
     return re.sub(r"[a-z0-9.+#\u2060]+", resolve, text)
 

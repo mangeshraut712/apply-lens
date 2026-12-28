@@ -1084,6 +1084,21 @@ def test_positive_posting_labels_match_product_without_joiners() -> None:
     assert report["jd_tech"] == ["c++", "node.js"]
 
 
+def test_joiners_can_separate_words_and_split_a_label_in_the_same_run() -> None:
+    text = "Python\u2060C\u2060+\u2060+"
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "Python C++"),
+        _page("https://example.com/docs", "Docs", text),
+    ])
+    assert report["support_score"] == 100
+    assert report["product_tech"] == ["c++", "python"]
+    assert report["pages_captured"][1]["chars"] == len(text)
+    assert tokens("machine\u2060Re\u2060act.js") == tokens("machine React.js")
+    assert tokens("Go\u2060Type\u2060Script.") == tokens("Go TypeScript.")
+    assert tokens("not\u2060Re\u2060act.js") == tokens("not React.js")
+    assert tokens("machine\u2060learning") == tokens("machine learning")
+
+
 def test_word_joiners_between_words_preserve_separate_evidence() -> None:
     assert tokens("machine\u2060learning Python\u2060React.js") == tokens(
         "machine learning Python React.js"
