@@ -16,3 +16,9 @@ export function parseReport(raw: string): unknown {
   }
   return parsed
 }
+
+/** Links are used for navigation only and may contain entire downloadable files. */
+export function serializeScoringPage(page: { url: string; title: string; text: string }): string {
+  const { url, title, text } = page
+  return JSON.stringify({ url, title, text })
+}
