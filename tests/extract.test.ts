@@ -77,3 +77,21 @@ test("image map links share document order and the distinct link limit with anch
   })
   assert.deepEqual([...page.links], [docs, "https://example.org/pricing"])
 })
+
+test("older SVG diagrams share the document budget and prefer modern href", () => {
+  const diagram = (legacy: string, modern?: string) => ({
+    baseURI: "https://example.org/platform/",
+    href: { baseVal: modern ?? legacy },
+    getAttribute: (name: string) => name === "href" ? modern ?? null : legacy,
+  })
+  const document = {
+    querySelectorAll(selector: string) {
+      const legacy = selector.includes("*|href") ? [diagram("docs#start")] : []
+      return [...legacy, diagram("blog", "sdk"), { href: "https://example.org/pricing" }]
+    },
+  }
+  const page = runInNewContext(`(${extractPage.toString()})(limits)`, {
+    document, URL, limits: { maxText: 100, maxLinks: 2 },
+  })
+  assert.deepEqual([...page.links], ["https://example.org/platform/docs#start", "https://example.org/platform/sdk"])
+})
