@@ -192,10 +192,12 @@ _LABEL_WORD = r"(?:[a-z0-9]|\.(?=net(?![a-z0-9])))[a-z0-9.+#-]+"
 _TOKEN_RE = re.compile(_LABEL_WORD)
 # Browser innerText puts block navigation controls on their own lines.
 # Never consume a line break after a standalone Go heading.
+_NAV_EDGE = r"[ \t\u00a0\u2190\u2192\u2039\u203a]*"
 _GO_NAVIGATION = re.compile(
-    r"^[ \t]*go[ \t]+(?:back|home|(?:back[ \t]+)?to[ \t]+(?:the[ \t]+)?"
-    r"(?:main[ \t]+content|home(?:page)?|docs|documentation|dashboard|"
-    r"(?:previous|next)[ \t]+page))[.!]?[ \t]*\r?$",
+    rf"^{_NAV_EDGE}go[ \t\u00a0]+(?:back|home|"
+    r"(?:back[ \t\u00a0]+)?to[ \t\u00a0]+(?:the[ \t\u00a0]+)?"
+    r"(?:main[ \t\u00a0]+content|home(?:page)?|docs|documentation|dashboard|"
+    rf"(?:previous|next)[ \t\u00a0]+page))[.!]?{_NAV_EDGE}\r?$",
     re.MULTILINE,
 )
 _WRAPPED_PLUS = re.compile(rf"(?<![a-z0-9.+#-])({_LABEL_WORD})\+(?=\s+({_LABEL_WORD}))")

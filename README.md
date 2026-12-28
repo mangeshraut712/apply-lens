@@ -94,7 +94,7 @@ HTML anchors, image map areas and inline SVG links share the page limit of 100 d
 - Repeated product URLs count once. If a first capture has no usable words, the report uses the first retry with usable text and shows that capture’s title and URL. A repeat of the posting never counts as product evidence.
 - If the posting or product capture has no usable text, the Markdown report marks the comparison as unscored. The JSON report keeps a numeric score of zero for compatibility. Check the verdict before interpreting that score. Neither report lists gaps without evidence from both sides.
 - The verdict counts distinct missing technologies. If the posting mentions both React and React.js and the product mentions neither, the report shows both spellings and counts one gap.
-- Standalone navigation lines such as `Go back` and `Go to main content` do not establish Go experience. A separate `Go` heading or a sentence such as `We use Go to build APIs` still counts.
+- Standalone navigation lines such as `Go back`, `← Go back` and `Go to main content →` do not establish Go experience. A separate `Go` heading or a sentence such as `We use Go to build APIs` still counts.
 - Tech in the JD vs tech on the site
 - Skills listed in the posting that never appear on the product
 - Buzzwords in the posting (included in the markdown report and in `report.json`)
