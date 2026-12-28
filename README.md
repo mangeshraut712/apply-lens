@@ -87,6 +87,7 @@ npm run score:fixtures
 - Skills listed in the posting that never appear on the product
 - Buzzwords in the posting (included in the markdown report and in `report.json`)
 - A technology followed by `-based`, `-powered` or `-backed` counts as a mention. For example, `React.js-based` matches React. When every part is a known technology, a pair such as `Python–Django` or `React+Node.js` counts as two mentions. Other hyphenated words such as `go-to` stay intact. A directly negated label such as `non-React.js-based`, `not React.js` or `not “React.js”` adds neither a technology nor a scoring term. A hyphen before a quoted label, as in `non-“React.js”-based`, also works. A single pair of backticks can quote a label. Spaces and trailing sentence punctuation inside the quotes are allowed, including `।`, `॥`, `。`, `！` and `？`. A separate positive mention still counts. The idiom `no-go` and filenames such as `not-found.js` count as ordinary words, while `no Go` excludes the language.
+- A pair such as `neither Python nor Node.js` excludes both recognized labels from the score. Either label can be quoted individually, as in “neither ‘Python’ nor Node.js”. Spaces and trailing punctuation inside the quotes are allowed. A separate mention of Python still counts.
 - Interview questions derived from the live site, not from the JD template
 
 ## Stack

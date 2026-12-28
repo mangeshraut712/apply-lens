@@ -1088,3 +1088,73 @@ def test_soft_hyphens_preserve_negations_and_buzzword_matches() -> None:
     assert report["buzzwords"] == ["synergy"]
     assert report["support_score"] == 100.0
     assert tokens("non-profit go-to") == {"non-profit", "go-to"}
+
+
+@pytest.mark.parametrize("job,site", [
+    ("Python Node.js", "We use neither Python nor Node.js."),
+    ("Python Node.js", "Neither Python. nor Node.js"),
+    ("Node.js Go", "Neither Node.js... nor Go."),
+    ("C++ Go", "Neither C++20-backed. nor Go."),
+    ("Kubernetes PostgreSQL", "Neither K8s nor Postgres."),
+    ("C++ Go", "NEITHER C++20 NOR Go"),
+    ("Python Node.js", "It is neither Python-based nor Node.js."),
+    ("Python Node.js", "Neither Python nor Node.js\u2013powered."),
+    ("C++ Go", "Neither C++20-backed nor Go\u2011based."),
+])
+def test_neither_nor_does_not_supply_product_evidence(job: str, site: str) -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", job),
+        _page("https://example.com/docs", "Docs", site),
+    ])
+    assert report["support_score"] == 0.0
+    assert report["product_tech"] == []
+    assert report["listed_in_jd_missing_on_site"] == report["jd_tech"]
+
+
+def test_neither_nor_preserves_positive_mentions_and_ordinary_prose() -> None:
+    report = build_report([
+        _page("https://jobs.example/role", "Role", "Neither Python nor Node.js. Python"),
+        _page("https://example.com/docs", "Docs", "Python"),
+    ])
+    assert report["support_score"] == 100.0
+    assert report["jd_tech"] == ["python"]
+    assert tokens("neither slow nor fast") == {"neither", "slow", "nor", "fast"}
+    assert "go" in tokens("neither slow nor Go")
+    assert "go" in tokens("neither custom-based nor Go")
+    assert "react" in tokens("neither React nor custom-lib")
+
+
+@pytest.mark.parametrize("phrase", [
+    "neither “Python” nor \u2018Node.js\u2019",
+    "neither Python nor `Node.js`",
+    "neither “Python” nor “Node.js!”",
+    "neither \u2018 Python \u2019 nor ` Node.js `",
+    'neither "Python," nor “Node.js。”',
+    "neither \u2018Python।\u2019 nor 'Node.js…'",
+    "neither “Python.” nor `Node.js`",
+    'neither "Python". nor “Node.js”.',
+    "neither 'Python' nor Node.js.",
+    'neither "Python-based" nor “Node.js-powered”',
+])
+def test_quoted_denied_pair_is_not_product_evidence(phrase: str) -> None:
+    job = _page("https://jobs.example/role", "Role", "Python Node.js")
+    site = _page("https://example.com/docs", "Docs", phrase)
+    report = build_report([job, site])
+    assert report["support_score"] == 0
+    assert report["product_tech"] == []
+    assert report["listed_in_jd_missing_on_site"] == ["node.js", "python"]
+    site["text"] += " Python"
+    assert build_report([job, site])["product_tech"] == ["python"]
+
+
+@pytest.mark.parametrize("phrase", [
+    "neither “Python scripts” nor Node.js",
+    "neither “ Python, scripts ” nor Node.js",
+    "neither \u2018Python\u2019 nor “Node.js! extra”",
+    "neither “Python\u2019 nor Node.js",
+    "neither Python nor \u2018Node.js libraries\u2019",
+    "neither Python nor 'Node.js",
+    "neither \u2018Python\u2019 nor \u2018Node.js\u2019-like",
+])
+def test_quoted_pair_requires_two_whole_labels(phrase: str) -> None:
+    assert {"python", "node.js"} <= tokens(phrase)

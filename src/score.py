@@ -274,12 +274,25 @@ _CLOSING_QUOTE = {"`": "`", '"': '"', "'": "'", "\u201c": "\u201d", "\u2018": "\
 # An apostrophe before a word can start a contraction or a possessive.
 _QUOTE_TRAIL = r"\s,;:!?\u2026\u0964\u0965\u3002\uff01\uff1f"
 _QUOTE_END = re.compile(rf"""[.{_QUOTE_TRAIL}]*(["`\u201d]|['\u2019](?!\w))""")
+_PAIR_WORD = r"[a-z0-9][a-z0-9.+#-]+"
+_QUOTED_PAIR_WORD = "|".join(
+    rf"{opening}\s*{_PAIR_WORD}[{_QUOTE_TRAIL}]*{closing}(?![\w+#-]|\.[a-z0-9])\.*"
+    for opening, closing in _CLOSING_QUOTE.items()
+)
+_PAIR_LABEL = rf"({_PAIR_WORD}|{_QUOTED_PAIR_WORD})"
+_NEITHER_NOR = re.compile(
+    rf"(?<![a-z0-9.+#-])neither\s+{_PAIR_LABEL}\s+nor\s+{_PAIR_LABEL}"
+)
 _LABEL_NEGATION = re.compile(
     r"""(?<![a-z0-9.+#-])(non|not|no)(?:\s+|-(?=["'`\u201c\u2018]))"""
     r"""(?:(["'`\u201c\u2018])\s*)?([a-z0-9][a-z0-9.+#-]+)"""
     rf"""(?:(?:[{_QUOTE_TRAIL}][.{_QUOTE_TRAIL}]*)?(["'`\u201d\u2019])"""
     r"""-(?:based|powered|backed)(?![a-z0-9+#-]|\.[a-z0-9]))?"""
 )
+
+
+def _strip_tech_modifier(word: str) -> str:
+    return re.sub(r"-(?:based|powered|backed)$", "", word)
 
 
 def _negated_tech(word: str) -> bool:
@@ -290,8 +303,7 @@ def _negated_tech(word: str) -> bool:
     prefix, dash, label = word.partition("-")
     if not dash or prefix not in {"non", "not", "no"} or word == "no-go":
         return False
-    label = re.sub(r"-(?:based|powered|backed)$", "", label)
-    return bool(_technology_parts(label))
+    return bool(_technology_parts(_strip_tech_modifier(label)))
 
 
 def tokens(text: str) -> set[str]:
@@ -318,12 +330,29 @@ def tokens(text: str) -> set[str]:
             if not end or end[1] != _CLOSING_QUOTE[quote]:
                 return match[0]
         word = word.rstrip(".")
-        label = re.sub(r"-(?:based|powered|backed)$", "", word)
+        label = _strip_tech_modifier(word)
         if not (_is_tech(label) or _technology_parts(label)):
             return match[0]
         found.add(f"{prefix} {word}")
         return " "
 
+    def keep_negated_pair(match: re.Match[str]) -> str:
+        # Only expand a pair of recognized labels. Preserve ordinary prose.
+        # The pattern pairs each opening quote with its own closing mark.
+        # Allow the same punctuation inside quotes as for a single denial.
+        # Keep internal dots such as the one in Node.js.
+        def label(word: str) -> str:
+            word = word.rstrip(".")
+            if word[0] not in _CLOSING_QUOTE:
+                return word
+            return re.sub(rf"[.{_QUOTE_TRAIL}]+$", "", word[1:-1].lstrip())
+
+        left, right = map(label, match.groups())
+        if not all(_technology_parts(_strip_tech_modifier(word)) for word in (left, right)):
+            return match[0]
+        return f"not {left} not {right}"
+
+    lowered = _NEITHER_NOR.sub(keep_negated_pair, lowered)
     lowered = _LABEL_NEGATION.sub(keep_negation, lowered)
     lowered = _TECH_MODIFIER_RE.sub(
         lambda m: m[1] if _is_tech(m[1]) or _technology_parts(m[1]) else m[0], lowered
