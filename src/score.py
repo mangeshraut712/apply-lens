@@ -190,6 +190,14 @@ _SHORT_TECH = frozenset({"go", "c#", "f#"})
 # Keep the leading period on .NET without treating "net sales" as a technology.
 _LABEL_WORD = r"(?:[a-z0-9]|\.(?=net(?![a-z0-9])))[a-z0-9.+#-]+"
 _TOKEN_RE = re.compile(_LABEL_WORD)
+# Browser innerText puts block navigation controls on their own lines.
+# Never consume a line break after a standalone Go heading.
+_GO_NAVIGATION = re.compile(
+    r"^[ \t]*go[ \t]+(?:back|home|(?:back[ \t]+)?to[ \t]+(?:the[ \t]+)?"
+    r"(?:main[ \t]+content|home(?:page)?|docs|documentation|dashboard|"
+    r"(?:previous|next)[ \t]+page))[.!]?[ \t]*\r?$",
+    re.MULTILINE,
+)
 _WRAPPED_PLUS = re.compile(rf"(?<![a-z0-9.+#-])({_LABEL_WORD})\+(?=\s+({_LABEL_WORD}))")
 # Browser innerText retains both discretionary breaks and invisible word joiners.
 _COMPOUND_DASHES = str.maketrans("\u2010\u2011\u2013", "---", "\u00ad")
@@ -410,6 +418,8 @@ def tokens(text: str) -> set[str]:
     # package names and negations such as "Python-free" stay intact.
     # Both passes must agree on compound boundaries, including mixed hyphens.
     lowered = _resolve_joiners(text.lower().translate(_COMPOUND_DASHES))
+
+    lowered = _GO_NAVIGATION.sub("", lowered)
 
     def separate_stack(match: re.Match[str]) -> str:
         # Treat a line break after a separator like spaces on both sides.

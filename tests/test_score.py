@@ -1468,3 +1468,28 @@ def test_denial_of_exclusive_use_keeps_product_evidence(phrase: str) -> None:
     assert report["support_score"] == 100
     assert report["listed_in_jd_missing_on_site"] == []
     assert "python" in report["product_tech"]
+
+
+@pytest.mark.parametrize("navigation", [
+    "Go to main content", "Go back", "GO HOME", "Go back to the homepage",
+    "Go to docs", "Go to dashboard", "Go to the previous page",
+])
+def test_navigation_is_not_golang_evidence(navigation: str) -> None:
+    pages = [
+        _page("https://jobs.example/role", "Role", "Golang"),
+        _page("https://example.com/docs", "Docs", f"  {navigation}  \nBuilt with Python"),
+    ]
+    report = build_report(pages)
+    assert report["support_score"] == 0
+    assert report["product_tech"] == ["python"]
+    assert report["listed_in_jd_missing_on_site"] == ["golang"]
+    assert "use python in production" in report["interview_questions"][0]
+    pages[1]["text"] += "\nWe use Go to build APIs."
+    assert build_report(pages)["support_score"] == 100
+
+
+def test_go_navigation_filter_keeps_real_language_mentions() -> None:
+    assert "go" in tokens("Go\nHome")
+    assert "go" in tokens("Go to build distributed services")
+    assert "go" in tokens("Moving from Go to Python")
+    assert "go" in tokens("Go to Python migration")
