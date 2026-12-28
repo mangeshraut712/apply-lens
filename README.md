@@ -28,6 +28,10 @@ Built for the [Pinetree / Solari SWE intern challenge](https://x.com/harrychow_/
 
 Select a technology in the sample posting and compare the product excerpt. A missing mention leaves an open question about internal use.
 
+Check the sample at 320 and 781 CSS pixels wide with text enlarged to 200%.
+Select Playwright. The heading, SDK package names and interview question
+should wrap inside their panels without horizontal scrolling.
+
 To check keyboard navigation, tab to a technology and press Enter or Space.
 The focus outline should remain visible on the selected term. Tab to the next
 term and check that the outline moves while the selection stays in place.
