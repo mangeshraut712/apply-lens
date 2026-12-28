@@ -1099,6 +1099,32 @@ def test_joiners_can_separate_words_and_split_a_label_in_the_same_run() -> None:
     assert tokens("machine\u2060learning") == tokens("machine learning")
 
 
+@pytest.mark.parametrize("plain,joined", [
+    ("rock star developers", "rock\u2060star developers"),
+    ("rock stars", "rock\u2060\u2060stars"),
+])
+def test_word_joiners_preserve_spaced_buzzword_overlap(plain: str, joined: str) -> None:
+    for job, site in ((plain, joined), (joined, plain)):
+        report = build_report([{"text": job}, {"text": site}])
+        assert report["support_score"] == 100.0
+        assert report["buzzwords"] == ["rockstar"]
+
+
+@pytest.mark.parametrize("version", ["C++17+", "C++20+", "C++23+"])
+def test_word_joiner_after_minimum_version_preserves_qualifier(version: str) -> None:
+    report = build_report([
+        {"text": f"{version}\u2060Python"},
+        {"text": f"{version} Python"},
+    ])
+    assert report["jd_tech"] == report["product_tech"] == [version.lower(), "python"]
+    assert report["support_score"] == 100.0
+    assert tokens(f"{version}\u2060React+\u2060Node.js") == {version.lower(), "react", "node.js"}
+    assert tokens(f"{version[:-1]}\u2060React+\u2060Node.js") == {
+        version[:-1].lower(), "react", "node.js"
+    }
+    assert tokens(f"{version}Python") == {version[:-1].lower(), "python"}
+
+
 def test_word_joiners_between_words_preserve_separate_evidence() -> None:
     assert tokens("machine\u2060learning Python\u2060React.js") == tokens(
         "machine learning Python React.js"

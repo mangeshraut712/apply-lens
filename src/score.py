@@ -271,6 +271,13 @@ def _technology_parts(word: str) -> list[str]:
 
 
 _MAX_LABEL_CHARS = max(map(len, TECH | _SHORT_TECH))
+# Allow invisible breaks inside the label as well as after it.
+_MINIMUM_VERSION_BREAK = re.compile(
+    "(" + "|".join(
+        r"\u2060*".join(map(re.escape, version))
+        for version in sorted(_CPP_STANDARDS) if version.endswith("+")
+    ) + r")\u2060+"
+)
 
 
 def _resolve_joiners(text: str) -> str:
@@ -284,9 +291,19 @@ def _resolve_joiners(text: str) -> str:
             return run
         joined = run.replace("\u2060", "")
         label = joined.strip(".")
-        if _technology_parts(label) or any(
-            pattern.fullmatch(label) for _, pattern in _BUZZ_PATTERNS
-        ):
+        # Prefer a valid spaced spelling (rock star) over collapsing two words.
+        spaced = run.replace("\u2060", " ")
+        for _, pattern in _BUZZ_PATTERNS:
+            if pattern.fullmatch(spaced.strip(".")):
+                return spaced
+            if pattern.fullmatch(label):
+                return joined
+        if _technology_parts(label):
+            # Preserve a minimum version's final plus before a word boundary.
+            # Other pluses can still separate stacks such as React+Node.js.
+            if "+\u2060" in run and "c++" in label:
+                run = _MINIMUM_VERSION_BREAK.sub(r"\1 ", run)
+                return run.replace("\u2060", "")
             return joined
         # A joiner can separate words and also split a label in the same run.
         # Keep the longest known label without joining ordinary neighbours.
@@ -303,6 +320,10 @@ def _resolve_joiners(text: str) -> str:
                 key = candidate.rstrip(".")
                 if key in TECH or key in _SHORT_TECH:
                     word, stop = candidate, end + 1
+            # A split stack can follow an unrelated word boundary.
+            if (words and words[-1].endswith("+") and words[-1] not in _CPP_STANDARDS
+                    and _technology_parts(words[-1] + word)):
+                word = words.pop() + word
             words.append(word)
             start = stop
         return " ".join(words)
