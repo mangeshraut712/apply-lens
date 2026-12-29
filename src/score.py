@@ -406,7 +406,7 @@ _OR_ITEM = re.compile(rf",?\s+or\s+({_LIST_LABEL})")
 # Require the auxiliary so "Why not use Python?" stays positive. Only
 # extend across commas when an explicit "or" completes the list.
 _NONUSE = re.compile(
-    rf"(?<![a-z0-9.+#-])do(?:es)?(?:\s+not|n['\u2019]t)\s+use(?:\s*[:\uff1a]\s*|\s+)"
+    rf"(?<![a-z0-9.+#-])do(?:es)?(?:\s+not|n['\u2019\u02bc\uff07]t)\s+use(?:\s*[:\uff1a]\s*|\s+)"
     rf"({_LIST_LABEL}(?:(?:,\s*{_LIST_LABEL})+(?=,?\s+or\s+{_LIST_LABEL}))?)"
     rf"((?:{_OR_ITEM.pattern})*)"
 )
