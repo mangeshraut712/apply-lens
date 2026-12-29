@@ -1438,6 +1438,8 @@ def test_denied_list_stops_before_positive_evidence() -> None:
 
 
 @pytest.mark.parametrize("phrase", [
+    "We don\u02bct use Python.",
+    "It doesn\uff07t use Python or Java.",
     "We do not use Python.",
     "We do not use Python. Only Rust is supported.",
     "It does not use Python or Java.",
@@ -1464,6 +1466,7 @@ def test_nonuse_keeps_questions_and_other_positive_mentions() -> None:
 
 @pytest.mark.parametrize("phrase", [
     "We do not use Python exclusively; we also use Rust.",
+    "We don\u02bct use Python alone.",
     "We don't use Python alone.",
     "We do not use Python or Java exclusively.",
     "We do not use `Python` by itself.",
