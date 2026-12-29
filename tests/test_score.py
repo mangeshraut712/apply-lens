@@ -1395,6 +1395,14 @@ def test_demo_compatibility_mention_does_not_depend_on_a_second_product_page() -
 def test_compatibility_mentions_respect_negation(label: str) -> None:
     assert tokens(label) == {"playwright"}
     assert tokens(f"not {label}") == {"not playwright-compatible"}
+    assert tokens(f"non-{label}") == {"non-playwright-compatible"}
+    job = _page("https://jobs.example/role", "Role", "Playwright")
+    product = _page("https://example.com/docs", "Docs", f"Non-{label} APIs")
+    report = build_report([job, product])
+    assert report["support_score"] == 0
+    assert "playwright" not in report["product_tech"]
+    product["text"] += ". We also use Playwright."
+    assert build_report([job, product])["support_score"] == 100
 
 
 def test_compatibility_modifier_boundaries() -> None:
